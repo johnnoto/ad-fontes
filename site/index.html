@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad Fontes</title>
+<meta name="description" content="The Bible in Hebrew and Greek, with the Septuagint and English beneath to support the original.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Hebrew:wght@400;600&family=GFS+Didot&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231F4E9C'/%3E%3Ctext x='16' y='23' font-size='20' text-anchor='middle' fill='white' font-family='serif'%3E%D7%90%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<a class="skip" href="#text">Skip to text</a>
+<header class="bar">
+  <a class="brand" href="#/" aria-label="Ad Fontes home">Ad Fontes</a>
+  <div class="nav">
+    <button class="btn icon" id="prev" aria-label="Previous chapter">‹</button>
+    <button class="btn place" id="placeBtn" aria-haspopup="dialog"><span id="placeLabel">Genesis 1</span></button>
+    <button class="btn icon" id="next" aria-label="Next chapter">›</button>
+  </div>
+  <button class="btn" id="settingsBtn" aria-haspopup="dialog" aria-expanded="false">Display</button>
+</header>
+
+<div class="layout">
+  <main id="text" tabindex="-1">
+    <div id="chapter" aria-live="polite"></div>
+  </main>
+  <aside id="study" aria-label="Word study" hidden>
+    <button class="close" id="studyClose" aria-label="Close word study">×</button>
+    <div id="studyBody"></div>
+  </aside>
+</div>
+
+<dialog id="navigator" aria-label="Choose a book and chapter">
+  <div class="dlg-head">
+    <h2 id="navTitle">Books</h2>
+    <button class="btn" id="navBack" hidden>All books</button>
+    <button class="close" data-close aria-label="Close">×</button>
+  </div>
+  <div id="navBody"></div>
+</dialog>
+
+<dialog id="settings" aria-label="Display settings">
+  <div class="dlg-head">
+    <h2>Display</h2>
+    <button class="close" data-close aria-label="Close">×</button>
+  </div>
+  <form id="settingsForm" method="dialog">
+    <fieldset>
+      <legend>Hebrew pointing</legend>
+      <label><input type="radio" name="marks" value="full"> Vowels and cantillation</label>
+      <label><input type="radio" name="marks" value="vowels"> Vowels only</label>
+      <label><input type="radio" name="marks" value="none"> Consonants only</label>
+    </fieldset>
+    <fieldset>
+      <legend>Beneath the original</legend>
+      <label><input type="checkbox" name="interlinear"> Word-by-word English glosses</label>
+      <label><input type="checkbox" name="translit"> Transliteration with glosses</label>
+      <label><input type="checkbox" name="lxx"> Septuagint Greek (Old Testament)</label>
+      <label><input type="checkbox" name="english"> English translation</label>
+    </fieldset>
+    <fieldset>
+      <legend>English translation</legend>
+      <label><input type="radio" name="otEng" value="jps"> Old Testament: JPS 1917 (from the Hebrew)</label>
+      <label><input type="radio" name="otEng" value="ylt"> Old Testament: Young’s Literal</label>
+      <label><input type="radio" name="otEng" value="kjv"> Old Testament: King James</label>
+      <label><input type="radio" name="ntEng" value="kjv"> New Testament: King James (from the TR)</label>
+      <label><input type="radio" name="ntEng" value="ylt"> New Testament: Young’s Literal</label>
+      <label><input type="radio" name="dcEng" value="kjv"> Deuterocanon: KJV Apocrypha (from the Greek)</label>
+      <label><input type="radio" name="dcEng" value="drc"> Deuterocanon: Douay-Rheims</label>
+    </fieldset>
+    <fieldset>
+      <legend>Page</legend>
+      <label class="range">Text size <input type="range" name="size" min="0.85" max="1.5" step="0.05"></label>
+      <label><input type="checkbox" name="night"> Night reading</label>
+    </fieldset>
+  </form>
+  <p class="fine"><a href="#/about">About the texts and sources</a></p>
+</dialog>
+
+<script src="morph.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
