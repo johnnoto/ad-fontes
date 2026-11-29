@@ -8,7 +8,7 @@
   // ------------------------------------------------------------------ settings
   const DEFAULTS = {
     marks: "full", interlinear: false, translit: false, lxx: true, latin: false, english: true,
-    otEng: "jps", ntEng: "kjv", dcEng: "kjv", size: 1,
+    engSource: "ai", otEng: "jps", ntEng: "kjv", dcEng: "kjv", size: 1,
     night: window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches,
   };
   const store = {
@@ -26,6 +26,10 @@
   const chapterCache = new Map();
   const lexCache = new Map();
   let keepStudy = false;
+  let aiEnglish = {};       // verse -> English rendered live by the reader's AI
+  let aiDirty = false;      // AI settings changed while the Display dialog was open
+  const SRC_LANG = { ot: "Hebrew", nt: "Greek", dc: "Greek of the Septuagint" };
+  const aiEnglishOn = () => settings.engSource === "ai" && window.Companion && Companion.hasKey();
 
   // ------------------------------------------------------------------ helpers
   function esc(s) {
@@ -167,8 +171,12 @@
       sup.push(`<div class="la" lang="la"><span class="tag">Vulgate</span>${esc(v.la)}</div>`);
     }
     if (settings.english) {
-      const e = englishFor(v, section);
-      if (e) sup.push(`<div class="eng"><span class="tag">${ENG_LABEL[e[0]] || e[0].toUpperCase()}</span>${esc(e[1])}</div>`);
+      if (aiEnglishOn()) {
+        sup.push(`<div class="eng ai" data-tr="${v.v}"><span class="tag">From the ${section === "ot" ? "Hebrew" : "Greek"}</span><span class="tr-text"><span class="r-wait">…</span></span></div>`);
+      } else {
+        const e = englishFor(v, section);
+        if (e) sup.push(`<div class="eng"><span class="tag">${ENG_LABEL[e[0]] || e[0].toUpperCase()}</span>${esc(e[1])}</div>`);
+      }
     }
     return `<section class="verse" id="${id}" data-v="${v.v}">${orig}${sup.length ? `<div class="support">${sup.join("")}</div>` : ""}</section>`;
   }
@@ -194,7 +202,7 @@
       `<header class="chap-head ${headLang}">
          <h1 class="orig ${headLang}" lang="${headLang === "heb" ? "he" : "grc"}">${esc(headLang === "heb" ? hebMarks(info.orig) : info.orig)}</h1>
          <div class="eng"><span>${esc(info.name)}</span><span class="num">${current.ch}</span></div>
-       </header>${note}` +
+       </header>${note}<div class="tr-status" id="trStatus" aria-live="polite"></div>` +
       chapter.verses.map((v) => verseHTML(v, section, current.book, current.ch)).join("");
     if (keepStudy) { keepStudy = false; document.querySelectorAll(".w.sel").forEach((b) => b.classList.remove("sel")); }
     else closeStudy();
@@ -202,9 +210,73 @@
       const t = document.getElementById("v" + current.verse);
       if (t) { t.classList.add("target"); t.scrollIntoView({ block: "start" }); }
     } else window.scrollTo(0, 0);
+    startTranslation();
     // warm the cache for the next chapter
     const n = neighbor(1);
     loadChapter(n.book, n.ch).catch(() => {});
+  }
+
+  // ------------------------------------------------------------------ live English from the originals
+  const stripAccents = (h) => h.replace(/[֑-ֽ֯]/g, "");
+
+  function verseForTranslation(v, section) {
+    const lines = [`${v.v}`];
+    if (section === "dc") lines.push("Greek (Septuagint): " + v.lxx);
+    else {
+      const words = v.w.map((w) => {
+        const t = section === "ot" ? stripAccents(w[0].replace(/\//g, "") + (w[5] || "").replace(/\//g, "")) : w[0];
+        return `${t} [${(w[2] || "").replace(/\s+/g, " ").trim()}; ${(w[3] || "").replace(/[{}]/g, "")}; ${w[4] || ""}]`;
+      });
+      lines.push((section === "ot" ? "Hebrew: " : "Greek: ") + words.join(" "));
+      if (section === "ot" && v.lxx) lines.push(`Septuagint${v.lr ? " (" + v.lr + ")" : ""}: ` + v.lxx);
+    }
+    if (v.la) lines.push("Vulgate: " + v.la);
+    return lines.join("\n");
+  }
+
+  function fillVerse(vnum, data) {
+    aiEnglish[vnum] = data.en;
+    const el = document.querySelector(`[data-tr="${vnum}"] .tr-text`);
+    if (!el) return;
+    const open = el.querySelector("details[open]") ? " open" : "";
+    el.innerHTML = esc(data.en) + (data.why
+      ? `<details class="why"${open}><summary>How this was rendered</summary><div>${Companion.inline(data.why)}</div></details>` : "");
+  }
+
+  function trStatus(st) {
+    const box = $("#trStatus");
+    if (!box) return;
+    const section = sectionOf(current.book);
+    const lang = SRC_LANG[section];
+    if (st.state === "working") box.innerHTML = `<p>${esc(st.provider)} is translating verses ${st.from}–${st.to} from the ${esc(lang)}…</p>`;
+    else if (st.state === "done") box.innerHTML = `<p>English translated from the ${esc(lang)} by ${esc(st.provider)} (${esc(st.model)}). <button class="linkish" data-retranslate>Translate again</button></p>`;
+    else if (st.state === "error") box.innerHTML = `<p class="ai-error">${esc(st.message)}</p>`;
+    else if (st.state === "nokey") {
+      const e = chapter.verses.map((v) => englishFor(v, section)).find(Boolean);
+      const FULL = { jps: "the JPS 1917 translation", kjv: "the King James Version", ylt: "Young’s Literal Translation", drc: "the Douay-Rheims" };
+      const pub = e ? FULL[e[0]] : "a published translation";
+      box.innerHTML = `<div class="no-key"><p>The English below is ${esc(pub)}. To read English translated live from the ${esc(lang)}, add your Claude or ChatGPT key under Display, or open this chapter in your own AI.</p>
+        <div class="row"><button class="btn primary" data-chapter-open="claude">Translate in Claude</button><button class="btn" data-chapter-open="openai">Translate in ChatGPT</button><button class="btn" data-chapter-open="copy">Copy prompt</button></div>
+        <p class="fine-print" id="chapNote" aria-live="polite"></p></div>`;
+    }
+  }
+
+  function translationCtx() {
+    const section = sectionOf(current.book);
+    return {
+      book: current.book, ch: current.ch, ref: `${bookInfo(current.book).name} ${current.ch}`,
+      sourceLanguage: SRC_LANG[section],
+      verses: chapter.verses.map((v) => ({ v: v.v, text: verseForTranslation(v, section) })),
+      onVerse: fillVerse, onState: trStatus,
+    };
+  }
+
+  function startTranslation() {
+    aiEnglish = {};
+    if (!window.Companion) return;
+    Companion.stopTranslation();
+    if (!settings.english || settings.engSource !== "ai") return;
+    Companion.translateChapter(translationCtx());
   }
 
   // ------------------------------------------------------------------ word study
@@ -223,8 +295,9 @@
     if (section === "nt") lines.push("Greek (Textus Receptus, Scrivener 1894): " + v.w.map((w) => w[0]).join(" "));
     if (v.lxx) lines.push(`Greek (Septuagint, Swete${v.lr ? ", numbered " + v.lr : ""}): ` + v.lxx);
     if (v.la) lines.push("Latin (Clementine Vulgate): " + v.la);
+    if (aiEnglish[v.v] && current) lines.push(`English (translated from the original by the companion): ${aiEnglish[v.v]}`);
     const en = v.en || {};
-    for (const k of ["jps", "kjv", "drc", "ylt"]) if (en[k]) lines.push(`${ENG_NAME[k]}: ${en[k]}`);
+    for (const k of ["jps", "kjv", "drc", "ylt"]) if (en[k]) lines.push(`${ENG_NAME[k]} (for comparison): ${en[k]}`);
     return lines.join("\n");
   }
 
@@ -386,6 +459,8 @@
     $("#chapter").innerHTML = `<article class="about">
       <h1>Ad Fontes</h1>
       <p>A Bible read in the languages it was written in. The Hebrew of the Old Testament and the Greek of the New are the text; the Septuagint, the Latin Vulgate and English sit beneath them as support.</p>
+      <h2>The English</h2>
+      <p>The English beneath each verse is translated live from the Hebrew or Greek by your own AI, word by word, with the Septuagint and the Vulgate as witnesses. Open “How this was rendered” under any verse to see the key word choices. Without an AI key, a published translation is shown instead.</p>
       <h2>The companion</h2>
       <p>Tap any Hebrew or Greek word and the companion sets it beside its Greek, Latin and English counterparts, like the Rosetta Stone, and explains it: its meaning in this verse, the Greek word from Homer to Irenaeus, the Hebrew beneath it, St. Jerome’s Latin, and threads to related passages. Tap a verse number to study the whole verse, and ask follow-up questions as you go.</p>
       <p>It reads as the Church reads: all of Sacred Scripture is inspired and true. It clears away misreadings so you reach the substance, and it always sends you back into the text. The aim is that each reader meets Jesus Christ in His word, buys from Him gold tried in the fire and white raiment (<a href="#/Rev/3/18">Revelation 3:18</a>), and is clothed for the wedding feast of the Lamb.</p>
@@ -401,7 +476,7 @@
         <dt>Septuagint</dt>
         <dd>H. B. Swete, <i>The Old Testament in Greek according to the Septuagint</i> (1887–1894), public domain, via jtauber/lxx-swete. Verses are aligned to the Hebrew using STEPBible’s versification tables (TVTMS), so Psalm numbering, Jeremiah’s order and similar differences are matched.</dd>
         <dt>English</dt>
-        <dd>JPS 1917 (from Sefaria’s export where available), King James Version with Apocrypha, Young’s Literal Translation and Douay-Rheims — all public domain.</dd>
+        <dd>Translated live by your AI from the original. Published translations for comparison and as a fallback: JPS 1917 (from Sefaria’s export), King James Version with Apocrypha, Young’s Literal Translation and Douay-Rheims, all public domain.</dd>
         <dt>Lexicons</dt>
         <dd>STEPBible Translators Brief lexicons of Extended Strong’s (TBESH, TBESG), CC BY 4.0, based on Brown-Driver-Briggs and Abbott-Smith.</dd>
       </dl>
@@ -431,7 +506,24 @@
     document.querySelectorAll("dialog").forEach((d) => d.addEventListener("click", (e) => { if (e.target === d) d.close(); }));
 
     $("#settingsBtn").addEventListener("click", () => { syncForm(); $("#settings").showModal(); $("#settingsBtn").setAttribute("aria-expanded", "true"); });
-    $("#settings").addEventListener("close", () => $("#settingsBtn").setAttribute("aria-expanded", "false"));
+    $("#settings").addEventListener("close", () => {
+      $("#settingsBtn").setAttribute("aria-expanded", "false");
+      if (aiDirty) { aiDirty = false; if (!parseHash()?.about) renderChapter(); }
+    });
+    document.addEventListener("adfontes:ai", () => { aiDirty = true; });
+    $("#chapter").addEventListener("click", async (e) => {
+      if (e.target.closest("[data-retranslate]")) {
+        await Companion.clearTranslation(current.book, current.ch);
+        renderChapter();
+        return;
+      }
+      const o = e.target.closest("[data-chapter-open]");
+      if (o) {
+        const copied = await Companion.openChapterPrompt(translationCtx(), o.dataset.chapterOpen);
+        const note = $("#chapNote");
+        if (note) note.textContent = copied ? "The full prompt is on your clipboard. Paste it into your AI if it didn't fill in." : "Your browser blocked copying.";
+      }
+    });
     $("#settingsForm").addEventListener("input", (e) => {
       const el = e.target;
       if (!el.name || el.name.startsWith("ai")) return;

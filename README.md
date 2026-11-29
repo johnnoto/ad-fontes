@@ -10,6 +10,10 @@ A Bible reader built around the original languages. The Hebrew of the Old Testam
 | Deuterocanon (Tobit, Judith, Wisdom, Sirach, Baruch, 1–2 Maccabees) | Septuagint Greek (Swete) | Latin Vulgate, English (KJV Apocrypha or Douay-Rheims) |
 | New Testament (27 books) | Greek: Textus Receptus, Scrivener 1894 | Latin Vulgate, English (KJV or YLT), optional word-by-word glosses |
 
+## English translated live from the originals
+
+By default the English under each verse is not a published translation. The reader's own AI translates each chapter as it is opened, working word by word from the Hebrew (or Greek). It sees each word's gloss, Strong's number and parsing, with the Septuagint and Vulgate as witnesses, following the rules in `site/prompts/translate.md`. Each verse has a "How this was rendered" note naming the key word decisions. Finished chapters are kept in the browser, so a chapter is translated once (use "Translate again" to redo it). Without an AI key, the published English is shown, with buttons to translate the chapter in Claude or ChatGPT instead. You can switch to a published translation under Display → Where the English comes from.
+
 ## The AI companion: a Rosetta Stone for every word
 
 Tap any Hebrew or Greek word and the companion lines it up in four languages (Hebrew, Greek, Latin and English) on one card, then explains it:
@@ -35,6 +39,7 @@ Everyone's AI gets the same guidance, and you set it. The prompts are plain text
 | `guide.md` | The standing instructions: read as a Catholic with all Scripture true, the Greek from 800 BC to AD 200, the Hebrew beneath, the Latin, English in context, clearing away heresy, threads, supported reading, and the purpose behind it all |
 | `word.md` | The request for a single word, including the four-line Rosetta card format |
 | `verse.md` | The request for a whole verse |
+| `translate.md` | The rules for the live English translation of each chapter (keep its `@verse / EN: / WHY:` output format) |
 
 Edit them on GitHub and the live site uses the new wording after the next deploy. `{{placeholders}}` are filled in by the app; keep the four `HEB:/GRK:/LAT:/ENG:` lines in `word.md`, because the card is built from them.
 

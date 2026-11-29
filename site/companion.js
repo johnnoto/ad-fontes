@@ -318,14 +318,115 @@
       modelIn.placeholder = PROVIDERS[ai.provider].defaultModel;
       $("#aiKeyLabel").textContent = ai.provider === "claude" ? "Anthropic API key" : "OpenAI API key";
     };
-    prov.forEach((r) => r.addEventListener("change", () => { ai.provider = r.value; saveAI(); sync(); render(); }));
-    keyIn.addEventListener("input", () => { ai.keys[ai.provider] = keyIn.value.trim(); saveAI(); render(); });
+    prov.forEach((r) => r.addEventListener("change", () => { ai.provider = r.value; saveAI(); sync(); render(); document.dispatchEvent(new Event("adfontes:ai")); }));
+    keyIn.addEventListener("input", () => { ai.keys[ai.provider] = keyIn.value.trim(); saveAI(); render(); document.dispatchEvent(new Event("adfontes:ai")); });
+    modelIn.addEventListener("change", () => document.dispatchEvent(new Event("adfontes:ai")));
     modelIn.addEventListener("input", () => { ai.models[ai.provider] = modelIn.value.trim(); saveAI(); });
     $("#settingsBtn").addEventListener("click", sync);
     sync();
   }
 
+  // ------------------------------------------------------------------ live translation of a chapter
+  const TR_BATCH = 20;
+  let trJob = null;
+
+  function hash(str) { let h = 0; for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+  async function trKey(book, ch) {
+    const g = await prompt("guide"), t = await prompt("translate");
+    return `tr:${ai.provider}:${model()}:${hash(g + t)}:${book}/${ch}`;
+  }
+  function trSave(key, val) {
+    const k = "adfontes:" + key, data = JSON.stringify(val);
+    try { localStorage.setItem(k, data); return; } catch (e) { /* full: evict older translations */ }
+    try {
+      const old = Object.keys(localStorage).filter((x) => x.startsWith("adfontes:tr:") && x !== k);
+      old.slice(0, Math.max(1, Math.ceil(old.length / 2))).forEach((x) => localStorage.removeItem(x));
+      localStorage.setItem(k, data);
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  function parseTranslation(text, final) {
+    const out = {};
+    const parts = text.split(/^@\s*(\d+)[^\S\n]*$/m);
+    for (let i = 1; i < parts.length; i += 2) {
+      const num = +parts[i], body = parts[i + 1] || "";
+      const last = i + 2 >= parts.length;
+      const en = /^\s*EN:\s*(.+)$/m.exec(body);
+      const why = /^\s*WHY:\s*([\s\S]*)$/m.exec(body);
+      if (en && (why || !last || final)) out[num] = { en: en[1].trim(), why: why ? why[1].trim() : "", done: !last || final };
+    }
+    return out;
+  }
+
+  async function translationPrompt(ctx, verses, cache) {
+    const guide = fill(await prompt("guide"), { book_codes: AdFontes.bookCodes() });
+    const before = ctx.verses.filter((x) => x.v < verses[0].v && cache[x.v]).slice(-2);
+    const continuity = before.length
+      ? "For continuity, the verses just before these were rendered:\n" + before.map((x) => `${x.v}. ${cache[x.v].en}`).join("\n")
+      : "";
+    const user = fill(await prompt("translate"), {
+      ref: verses.length === ctx.verses.length ? ctx.ref : `${ctx.ref}:${verses[0].v}–${verses[verses.length - 1].v}`,
+      source_language: ctx.sourceLanguage, continuity, verses: verses.map((x) => x.text).join("\n\n"),
+    });
+    return { guide, user };
+  }
+
+  async function translateChapter(ctx) {
+    stopTranslation();
+    const job = { abort: new AbortController() };
+    trJob = job;
+    const key = await trKey(ctx.book, ctx.ch);
+    const cache = store.get(key, {});
+    Object.keys(cache).forEach((v) => ctx.onVerse(+v, cache[v]));
+    const missing = ctx.verses.filter((x) => !cache[x.v]);
+    if (!missing.length) return ctx.onState({ state: "done", provider: PROVIDERS[ai.provider].name, model: model() });
+    if (!hasKey()) return ctx.onState({ state: "nokey" });
+    try {
+      for (let i = 0; i < missing.length; i += TR_BATCH) {
+        const batch = missing.slice(i, i + TR_BATCH);
+        ctx.onState({ state: "working", from: batch[0].v, to: batch[batch.length - 1].v, provider: PROVIDERS[ai.provider].name });
+        const { guide, user } = await translationPrompt(ctx, batch, cache);
+        const seen = {};
+        const deliver = (text, final) => {
+          const got = parseTranslation(text, final);
+          for (const [v, data] of Object.entries(got)) {
+            if (data.done) cache[v] = { en: data.en, why: data.why };
+            const sig = data.en + "|" + data.why;
+            if (seen[v] === sig) continue;
+            seen[v] = sig;
+            ctx.onVerse(+v, data);
+          }
+        };
+        const full = await stream(guide, [{ role: "user", content: user }], (t) => { if (trJob === job) deliver(t, false); }, job.abort.signal);
+        if (trJob !== job) return;
+        deliver(full, true);
+        trSave(key, cache);
+      }
+      ctx.onState({ state: "done", provider: PROVIDERS[ai.provider].name, model: model() });
+    } catch (e) {
+      if (e.name === "AbortError" || trJob !== job) return;
+      trSave(key, cache);
+      ctx.onState({ state: "error", message: errorText(e) });
+    }
+  }
+
+  function stopTranslation() { if (trJob) { trJob.abort.abort(); trJob = null; } }
+  async function clearTranslation(book, ch) { try { localStorage.removeItem("adfontes:" + (await trKey(book, ch))); } catch (e) { /* ignore */ } }
+
+  async function openChapterPrompt(ctx, where) {
+    const { guide, user } = await translationPrompt(ctx, ctx.verses, {});
+    const text = guide + "\n\n---\n\n" + user;
+    const copied = await copy(text);
+    if (where === "copy") return copied;
+    const p = PROVIDERS[where];
+    window.open(p.openUrl + (text.length < 7000 ? encodeURIComponent(text) : ""), "_blank", "noopener");
+    return copied;
+  }
+
   window.Companion = {
+    translateChapter, stopTranslation, clearTranslation, openChapterPrompt,
+    inline: (s) => inline(s),
+    providerName: () => PROVIDERS[ai.provider].name,
     word: (ctx) => start("word", ctx),
     verse: (ctx) => start("verse", ctx),
     stop() { if (session && session.abort) session.abort.abort(); session = null; },

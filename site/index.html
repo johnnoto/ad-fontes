@@ -63,7 +63,12 @@
       <label><input type="checkbox" name="english"> English translation</label>
     </fieldset>
     <fieldset>
-      <legend>English translation</legend>
+      <legend>Where the English comes from</legend>
+      <label><input type="radio" name="engSource" value="ai"> Translated live from the Hebrew and Greek by your AI</label>
+      <label><input type="radio" name="engSource" value="published"> A published translation</label>
+    </fieldset>
+    <fieldset>
+      <legend>Published translation (and fallback without an AI key)</legend>
       <label><input type="radio" name="otEng" value="jps"> Old Testament: JPS 1917 (from the Hebrew)</label>
       <label><input type="radio" name="otEng" value="ylt"> Old Testament: Young’s Literal</label>
       <label><input type="radio" name="otEng" value="kjv"> Old Testament: King James</label>
