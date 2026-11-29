@@ -7,7 +7,7 @@
 
   // ------------------------------------------------------------------ settings
   const DEFAULTS = {
-    marks: "full", interlinear: false, translit: false, lxx: true, english: true,
+    marks: "full", interlinear: false, translit: false, lxx: true, latin: false, english: true,
     otEng: "jps", ntEng: "kjv", dcEng: "kjv", size: 1,
     night: window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches,
   };
@@ -25,6 +25,7 @@
   let chapter = null;
   const chapterCache = new Map();
   const lexCache = new Map();
+  let keepStudy = false;
 
   // ------------------------------------------------------------------ helpers
   function esc(s) {
@@ -149,7 +150,7 @@
   function verseHTML(v, section, book, ch) {
     const id = `v${v.v}`;
     const alt = v.er && v.er !== "title" ? `<span class="alt">Eng ${esc(v.er)}</span>` : v.er === "title" ? `<span class="alt">title</span>` : "";
-    const num = `<a class="vnum" href="#/${book}/${ch}/${v.v}" aria-label="Verse ${v.v}">${v.v}${alt}</a>`;
+    const num = `<a class="vnum" href="#/${book}/${ch}/${v.v}" aria-label="Study verse ${v.v}" title="Study this verse">${v.v}${alt}</a>`;
     let orig;
     if (section === "dc") {
       orig = `<p class="orig grk" lang="grc">${num}${esc(v.lxx)}</p>`;
@@ -161,6 +162,9 @@
     const sup = [];
     if (section === "ot" && settings.lxx && v.lxx) {
       sup.push(`<div class="lxx" lang="grc"><span class="tag">LXX${v.lr ? " " + esc(v.lr) : ""}</span>${esc(v.lxx)}</div>`);
+    }
+    if (settings.latin && v.la) {
+      sup.push(`<div class="la" lang="la"><span class="tag">Vulgate</span>${esc(v.la)}</div>`);
     }
     if (settings.english) {
       const e = englishFor(v, section);
@@ -192,7 +196,8 @@
          <div class="eng"><span>${esc(info.name)}</span><span class="num">${current.ch}</span></div>
        </header>${note}` +
       chapter.verses.map((v) => verseHTML(v, section, current.book, current.ch)).join("");
-    closeStudy();
+    if (keepStudy) { keepStudy = false; document.querySelectorAll(".w.sel").forEach((b) => b.classList.remove("sel")); }
+    else closeStudy();
     if (current.verse) {
       const t = document.getElementById("v" + current.verse);
       if (t) { t.classList.add("target"); t.scrollIntoView({ block: "start" }); }
@@ -204,67 +209,131 @@
 
   // ------------------------------------------------------------------ word study
   function closeStudy() {
+    if (window.Companion) Companion.stop();
     $("#study").hidden = true;
     $(".layout").classList.remove("studying");
     document.querySelectorAll(".w.sel").forEach((b) => b.classList.remove("sel"));
   }
 
+  const ENG_NAME = { jps: "English (JPS 1917, from the Hebrew)", kjv: "English (King James)", ylt: "English (Young's Literal)", drc: "English (Douay-Rheims)" };
+
+  function verseTexts(v, section) {
+    const lines = [];
+    if (section === "ot") lines.push("Hebrew (Westminster Leningrad Codex): " + v.w.map((w) => w[0].replace(/\//g, "") + (w[5] || "").replace(/\//g, "")).join(" "));
+    if (section === "nt") lines.push("Greek (Textus Receptus, Scrivener 1894): " + v.w.map((w) => w[0]).join(" "));
+    if (v.lxx) lines.push(`Greek (Septuagint, Swete${v.lr ? ", numbered " + v.lr : ""}): ` + v.lxx);
+    if (v.la) lines.push("Latin (Clementine Vulgate): " + v.la);
+    const en = v.en || {};
+    for (const k of ["jps", "kjv", "drc", "ylt"]) if (en[k]) lines.push(`${ENG_NAME[k]}: ${en[k]}`);
+    return lines.join("\n");
+  }
+
+  function studyShell(headHTML) {
+    const study = $("#study");
+    study.hidden = false;
+    $(".layout").classList.add("studying");
+    $("#studyBody").innerHTML = headHTML + `<div id="companion"></div><details class="st-sec gram" id="gramSec"${Companion.hasKey() ? "" : " open"}><summary>Grammar and lexicon</summary><div id="gramBody"></div></details>`;
+    study.scrollTop = 0;
+  }
+
   async function openStudy(btn) {
     const verseEl = btn.closest(".verse");
     const v = chapter.verses.find((x) => x.v === +verseEl.dataset.v);
-    const w = v.w[+btn.dataset.i];
+    const wi = +btn.dataset.i;
+    const w = v.w[wi];
     const section = sectionOf(current.book);
     const lang = section === "ot" ? "heb" : "grk";
     document.querySelectorAll(".w.sel").forEach((b) => b.classList.remove("sel"));
     btn.classList.add("sel");
-    const study = $("#study");
-    study.hidden = false;
-    $(".layout").classList.add("studying");
 
     const ref = `${bookInfo(current.book).name} ${current.ch}:${v.v}`;
     const text = lang === "heb" ? w[0].replace(/\//g, "") : w[0].replace(/[,.;·:!?]+$/, "");
-    const gloss = (w[2] || "").replace(/\//g, "").replace(/\s+/g, " ").trim();
-    let html = `<div class="st-sub">${esc(ref)}</div>
+    const gloss = (w[2] || "").replace(/\//g, "").replace(/\s+/g, " ").trim().replace(/[,.;:·]+$/, "");
+    const translit = (w[1] || "").replace(/\//g, "");
+    studyShell(`<div class="st-sub">${esc(ref)}</div>
       <h2 class="st-word ${lang}" lang="${lang === "heb" ? "he" : "grc"}">${esc(lang === "heb" ? hebMarks(text) : text)}</h2>
-      ${w[1] ? `<div class="st-sub">${esc(w[1].replace(/\//g, ""))}</div>` : ""}
-      <div class="st-gloss">${esc(gloss || "—")}</div>`;
+      ${translit ? `<div class="st-sub">${esc(translit)}</div>` : ""}`);
 
+    // grammar
+    let html = "";
     let mainStrong = "";
+    let parsing = "";
     if (lang === "heb") {
       const segs = w[0].split("/");
       const strongs = (w[3] || "").split("/");
       const glosses = (w[2] || "").split("/");
-      const code = w[4] || "";
-      const parses = Morph.hebrew(code);
-      const items = segs.map((s, i) => {
+      const parses = Morph.hebrew(w[4] || "");
+      parsing = parses.join("; ");
+      const items = segs.map((sg, i) => {
         const st = (strongs[i] || "").replace(/[{}+]/g, "");
         if ((strongs[i] || "").includes("{")) mainStrong = st;
-        return `<li><span class="p-heb" lang="he">${esc(hebMarks(s))}</span>
+        return `<li><span class="p-heb" lang="he">${esc(hebMarks(sg))}</span>
           <span class="p-info">${esc((glosses[i] || "").trim())} ${st ? `<span class="strong">${esc(st)}</span>` : ""}
           <span class="p-parse">${esc(parses[i] || "")}</span></span></li>`;
       });
-      if (!mainStrong) mainStrong = (strongs.find((s) => /H\d{4}/.test(s) && !/^H9\d{3}/.test(s)) || strongs[0] || "").replace(/[{}+]/g, "");
-      html += `<div class="st-sec"><h3>${segs.length > 1 ? "Parts of the word" : "Grammar"}</h3><ul class="parts">${items.join("")}</ul></div>`;
+      if (!mainStrong) mainStrong = (strongs.find((x) => /H\d{4}/.test(x) && !/^H9\d{3}/.test(x)) || strongs[0] || "").replace(/[{}+]/g, "");
+      html += `<h3>${segs.length > 1 ? "Parts of the word" : "Grammar"}</h3><ul class="parts">${items.join("")}</ul>`;
       if (w[6] && w[6].includes("q")) html += `<p class="study-hint">This word follows the Qere, the reading the Masoretes noted in the margin; the consonants written in the text (Ketiv) differ.</p>`;
     } else {
       mainStrong = w[3] || "";
-      html += `<div class="st-sec"><h3>Grammar</h3><ul class="parts"><li><span class="p-grk" lang="grc">${esc(text)}</span>
-        <span class="p-info"><span class="strong">${esc(mainStrong)}</span><span class="p-parse">${esc(Morph.greek(w[4]).join("; "))}</span></span></li></ul></div>`;
+      parsing = Morph.greek(w[4]).join("; ");
+      html += `<h3>Grammar</h3><ul class="parts"><li><span class="p-grk" lang="grc">${esc(text)}</span>
+        <span class="p-info">${esc(gloss)} <span class="strong">${esc(mainStrong)}</span><span class="p-parse">${esc(parsing)}</span></span></li></ul>`;
     }
-    html += `<div class="st-sec" id="lexSec"><h3>Lexicon</h3><p class="study-hint">Looking up ${esc(mainStrong)}…</p></div>`;
-    $("#studyBody").innerHTML = html;
-    study.scrollTop = 0;
+    $("#gramBody").innerHTML = html + `<div id="lexSec"><h3>Lexicon</h3><p class="study-hint">Looking up ${esc(mainStrong)}…</p></div>`;
 
     const entry = await lexEntry(mainStrong);
     const sec = $("#lexSec");
-    if (!sec) return;
-    if (!entry) { sec.innerHTML = `<h3>Lexicon</h3><p class="study-hint">No lexicon entry for ${esc(mainStrong || "this word")}.</p>`; return; }
-    const [lemma, tl, , lgloss, meaning] = entry;
-    sec.innerHTML = `<h3>Lexicon</h3>
-      <div class="lex-head"><span class="lex-lemma ${lang}" lang="${lang === "heb" ? "he" : "grc"}">${esc(lang === "heb" ? hebMarks(lemma.replace(/^\//, "")) : lemma)}</span>
-      <span class="st-sub">${esc(tl)}</span><span class="strong">${esc(mainStrong)}</span></div>
-      <div class="st-gloss">${esc(lgloss)}</div>
-      <div class="lex-def">${safeHtml(meaning)}</div>`;
+    let lexText = "none found";
+    let lemma = w[7] || "";
+    if (sec && entry) {
+      const [lem, tl, , lgloss, meaning] = entry;
+      lemma = lemma || lem;
+      lexText = `${lem} (${tl}) “${lgloss}”: ` + meaning.replace(/<[^>]+>/g, " ").replace(/__/g, "").replace(/\s+/g, " ").trim().slice(0, 700);
+      sec.innerHTML = `<h3>Lexicon</h3>
+        <div class="lex-head"><span class="lex-lemma ${lang}" lang="${lang === "heb" ? "he" : "grc"}">${esc(lang === "heb" ? hebMarks(lem.replace(/^\//, "")) : lem)}</span>
+        <span class="st-sub">${esc(tl)}</span><span class="strong">${esc(mainStrong)}</span></div>
+        <div class="st-gloss">${esc(lgloss)}</div>
+        <div class="lex-def">${safeHtml(meaning)}</div>`;
+    } else if (sec) sec.innerHTML = `<h3>Lexicon</h3><p class="study-hint">No lexicon entry for ${esc(mainStrong || "this word")}.</p>`;
+
+    // the companion: a Rosetta Stone for this word
+    const words = v.w.map((x, i) => {
+      const t = lang === "heb" ? x[0].replace(/\//g, "") : x[0];
+      return i === wi ? `⟦${t}⟧` : t;
+    });
+    const context = words.slice(Math.max(0, wi - 8), wi + 9).join(" ");
+    const knownRow = `${text} | ${translit} | ${gloss}`;
+    Companion.word({
+      ref, label: `${text} “${gloss}”`, href: `#/${current.book}/${current.ch}/${v.v}`,
+      known: lang === "heb" ? { HEB: knownRow } : { GRK: knownRow },
+      vars: {
+        ref, word: text, translit, gloss, strong: mainStrong, parsing, lemma: lemma || "—", lexicon: lexText,
+        context, verses: verseTexts(v, section),
+        hebrew_note: lang === "heb" ? "" : "This is a Greek text, so for HEB give the Hebrew word the Septuagint uses for this Greek word (its Hebrew background) and say so in the gloss.",
+      },
+    });
+  }
+
+  function openVerseStudy(vnum) {
+    const v = chapter.verses.find((x) => x.v === vnum);
+    if (!v) return;
+    const section = sectionOf(current.book);
+    const ref = `${bookInfo(current.book).name} ${current.ch}:${v.v}`;
+    document.querySelectorAll(".w.sel").forEach((b) => b.classList.remove("sel"));
+    document.querySelectorAll(".verse.target").forEach((b) => b.classList.remove("target"));
+    document.getElementById("v" + vnum).classList.add("target");
+    studyShell(`<div class="st-sub">Studying the whole verse</div><h2 class="st-verse">${esc(ref)}</h2>`);
+    $("#gramSec").remove();
+    const i = chapter.verses.indexOf(v);
+    const around = [chapter.verses[i - 1], chapter.verses[i + 1]].filter(Boolean).map((x) => {
+      const e = englishFor(x, section);
+      return `${current.ch}:${x.v} ${e ? e[1] : ""}`;
+    }).join("\n");
+    Companion.verse({
+      ref, label: "the whole verse", href: `#/${current.book}/${current.ch}/${v.v}`,
+      vars: { ref, verses: verseTexts(v, section), surrounding: around || "(none)" },
+    });
   }
 
   // ------------------------------------------------------------------ navigator
@@ -300,7 +369,7 @@
   function syncForm() {
     const f = $("#settingsForm");
     for (const el of f.elements) {
-      if (!el.name) continue;
+      if (!el.name || el.name.startsWith("ai")) continue;
       if (el.type === "radio") el.checked = settings[el.name] === el.value;
       else if (el.type === "checkbox") el.checked = !!settings[el.name];
       else if (el.type === "range") el.value = settings[el.name];
@@ -316,13 +385,19 @@
     $("#chapter").className = "";
     $("#chapter").innerHTML = `<article class="about">
       <h1>Ad Fontes</h1>
-      <p>A Bible read in the languages it was written in. The Hebrew of the Old Testament and the Greek of the New are the text; the Septuagint and English sit beneath them as support. Select any Hebrew or Greek word to see its parts, its grammar and its dictionary entry.</p>
+      <p>A Bible read in the languages it was written in. The Hebrew of the Old Testament and the Greek of the New are the text; the Septuagint, the Latin Vulgate and English sit beneath them as support.</p>
+      <h2>The companion</h2>
+      <p>Tap any Hebrew or Greek word and the companion sets it beside its Greek, Latin and English counterparts, like the Rosetta Stone, and explains it: its meaning in this verse, the Greek word from Homer to Irenaeus, the Hebrew beneath it, St. Jerome’s Latin, and threads to related passages. Tap a verse number to study the whole verse, and ask follow-up questions as you go.</p>
+      <p>It reads as the Church reads: all of Sacred Scripture is inspired and true. It clears away misreadings so you reach the substance, and it always sends you back into the text. The aim is that each reader meets Jesus Christ in His word, buys from Him gold tried in the fire and white raiment (<a href="#/Rev/3/18">Revelation 3:18</a>), and is clothed for the wedding feast of the Lamb.</p>
+      <p>It runs on your own Claude or ChatGPT. Add an API key under Display to see answers here, or open any study in your own Claude or ChatGPT with the guiding prompt filled in.</p>
       <h2>Texts</h2>
       <dl>
         <dt>Hebrew Old Testament</dt>
         <dd>Westminster Leningrad Codex, with word glosses, Strong’s numbers and morphology from STEPBible’s Translators Amalgamated Hebrew OT (TAHOT), Tyndale House Cambridge, CC BY 4.0. Ketiv/Qere follows the Qere.</dd>
         <dt>Greek New Testament</dt>
         <dd>Textus Receptus, Scrivener 1894, verified word-for-word against Dr. Maurice Robinson’s public-domain edition. Accents, glosses and parsing from STEPBible’s TAGNT (CC BY 4.0).</dd>
+        <dt>Latin Vulgate</dt>
+        <dd>Clementine Vulgate (1592), public domain, aligned to the Hebrew verse numbering using STEPBible’s versification tables.</dd>
         <dt>Septuagint</dt>
         <dd>H. B. Swete, <i>The Old Testament in Greek according to the Septuagint</i> (1887–1894), public domain, via jtauber/lxx-swete. Verses are aligned to the Hebrew using STEPBible’s versification tables (TVTMS), so Psalm numbering, Jeremiah’s order and similar differences are matched.</dd>
         <dt>English</dt>
@@ -331,7 +406,7 @@
         <dd>STEPBible Translators Brief lexicons of Extended Strong’s (TBESH, TBESG), CC BY 4.0, based on Brown-Driver-Briggs and Abbott-Smith.</dd>
       </dl>
       <h2>Reading</h2>
-      <p>Verse numbers follow the Hebrew for the Old Testament. Where the English or the Septuagint numbers a verse differently, the other number is shown beside it. Use the arrow keys to move between chapters, and Escape to close a word study.</p>
+      <p>Verse numbers follow the Hebrew for the Old Testament. Where the English or the Septuagint numbers a verse differently, the other number is shown beside it. Use the arrow keys to move between chapters, and Escape to close a study.</p>
     </article>`;
   }
 
@@ -359,7 +434,7 @@
     $("#settings").addEventListener("close", () => $("#settingsBtn").setAttribute("aria-expanded", "false"));
     $("#settingsForm").addEventListener("input", (e) => {
       const el = e.target;
-      if (!el.name) return;
+      if (!el.name || el.name.startsWith("ai")) return;
       settings[el.name] = el.type === "checkbox" ? el.checked : el.type === "range" ? +el.value : el.value;
       store.set("settings", settings);
       applySettings();
@@ -368,8 +443,31 @@
     });
 
     $("#chapter").addEventListener("click", (e) => {
+      const vn = e.target.closest(".vnum");
+      if (vn && !e.metaKey && !e.ctrlKey) {
+        e.preventDefault();
+        const vv = +vn.closest(".verse").dataset.v;
+        history.replaceState(null, "", `#/${current.book}/${current.ch}/${vv}`);
+        openVerseStudy(vv);
+        return;
+      }
       const btn = e.target.closest(".w");
       if (btn) openStudy(btn);
+    });
+    $("#study").addEventListener("click", (e) => {
+      const a = e.target.closest("a[href^='#/']");
+      if (a) {
+        keepStudy = true;
+        const r = a.getAttribute("href").split("/");
+        if (r[1] === current.book && +r[2] === current.ch) {   // same chapter: just scroll to it
+          e.preventDefault();
+          keepStudy = false;
+          history.replaceState(null, "", a.getAttribute("href"));
+          document.querySelectorAll(".verse.target").forEach((x) => x.classList.remove("target"));
+          const t = document.getElementById("v" + r[3]);
+          if (t) { t.classList.add("target"); t.scrollIntoView({ block: "start", behavior: "smooth" }); }
+        }
+      }
     });
     $("#studyClose").addEventListener("click", closeStudy);
     document.addEventListener("keydown", (e) => {
@@ -380,6 +478,11 @@
     });
     window.addEventListener("hashchange", route);
   }
+
+  window.AdFontes = {
+    bookName(code) { const b = index && bookInfo(code); return b ? b.name : null; },
+    bookCodes() { return index ? index.books.map((b) => `${b.code}=${b.name}`).join(", ") : ""; },
+  };
 
   async function init() {
     applySettings();

@@ -28,11 +28,11 @@ clone https://github.com/byztxt/greektext-textus-receptus.git greektext-textus-r
 echo "Swete's Septuagint"
 clone https://github.com/jtauber/lxx-swete.git lxx-swete
 
-echo "English (KJV, KJV Apocrypha, YLT, Douay-Rheims, JPS 1917 fallback)"
+echo "English (KJV, KJV Apocrypha, YLT, Douay-Rheims, Clementine Vulgate, JPS 1917 fallback)"
 clone https://github.com/scrollmapper/bible_databases.git bible_databases \
-  /formats/csv/KJV.csv /formats/csv/KJVA.csv /formats/csv/YLT.csv /formats/csv/DRC.csv /formats/csv/JPS.csv
+  /formats/csv/KJV.csv /formats/csv/KJVA.csv /formats/csv/YLT.csv /formats/csv/DRC.csv /formats/csv/JPS.csv /formats/csv/VulgClementine.csv
 mkdir -p english
-cp bible_databases/formats/csv/{KJV,KJVA,YLT,DRC,JPS}.csv english/
+cp bible_databases/formats/csv/{KJV,KJVA,YLT,DRC,JPS,VulgClementine}.csv english/
 
 echo "Sefaria: JPS 1917 from Sefaria's public export (optional)"
 python3 "$HERE/fetch_sefaria.py" sefaria || echo "  Sefaria export unavailable; the build will use the JPS fallback."

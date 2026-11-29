@@ -376,12 +376,13 @@ def parse_swete(src):
 SIMPLE_REF = re.compile(r"^([1-3]?[A-Za-z]{2,3})\.(\d+):(\d+)(?:-(\d+))?$")
 
 
-def parse_tvtms(src):
-    """Map (book, hch, hv) -> (book, gch, gv) using the condensed TVTMS table (Hebrew vs Greek columns)."""
+def parse_tvtms(src, tradition="Greek"):
+    """Map (book, hch, hv) -> (book, ch, v) in another tradition ("Greek" or "Latin") using the
+    condensed TVTMS table."""
     path = glob.glob(os.path.join(src, "STEPBible-Data", "Versification", "TVTMS*.txt"))[0]
     mapping = {}
     in_data = False
-    heb_i = grk_i = None
+    heb_i = oth_i = None
     with open(path, encoding="utf-8") as fh:
         for line in fh:
             cols = [c.strip() for c in line.rstrip("\n").split("\t")]
@@ -394,21 +395,21 @@ def parse_tvtms(src):
             if not in_data:
                 continue
             if (first.startswith("$") and len([c for c in cols if c]) >= 4) or first == "BIBLES":
-                heb_i = grk_i = None
+                heb_i = oth_i = None
                 for i, c in enumerate(cols):
                     if heb_i is None and c.startswith("Hebrew"):
                         heb_i = i
-                    if grk_i is None and c.startswith("Greek"):
-                        grk_i = i
+                    if oth_i is None and c.startswith(tradition):
+                        oth_i = i
                 continue
             if first.startswith("$"):
-                heb_i = grk_i = None
+                heb_i = oth_i = None
                 continue
-            if heb_i is None or grk_i is None or first.startswith("TEST") or not first or first.startswith("'"):
+            if heb_i is None or oth_i is None or first.startswith("TEST") or not first or first.startswith("'"):
                 continue
-            if max(heb_i, grk_i) >= len(cols):
+            if max(heb_i, oth_i) >= len(cols):
                 continue
-            hm, gm = SIMPLE_REF.match(cols[heb_i]), SIMPLE_REF.match(cols[grk_i])
+            hm, gm = SIMPLE_REF.match(cols[heb_i]), SIMPLE_REF.match(cols[oth_i])
             if not hm or not gm:
                 continue
             hb, hc, hv1, hv2 = hm.group(1), int(hm.group(2)), int(hm.group(3)), int(hm.group(4) or hm.group(3))
@@ -419,7 +420,7 @@ def parse_tvtms(src):
                 key = (hb, hc, hv1 + k)
                 if key not in mapping:
                     mapping[key] = (gb, gc, gv1 + k)
-    log(f"TVTMS: {len(mapping)} Hebrew->Greek verse mappings")
+    log(f"TVTMS: {len(mapping)} Hebrew->{tradition} verse mappings")
     return mapping
 
 
@@ -606,13 +607,15 @@ def main():
     conform_to_scrivener(tagnt, parse_robinson_tr(src), forms)
     fix_rare_accents(tagnt, forms)
     swete = parse_swete(src)
-    h2g = parse_tvtms(src)
+    h2g = parse_tvtms(src, "Greek")
+    h2l = parse_tvtms(src, "Latin")
 
     edir = os.path.join(src, "english")
     kjv = load_csv_bible(os.path.join(edir, "KJV.csv"))
     ylt = load_csv_bible(os.path.join(edir, "YLT.csv"))
     kjva = load_csv_bible(os.path.join(edir, "KJVA.csv"))
     drc = load_csv_bible(os.path.join(edir, "DRC.csv"))
+    vul = load_csv_bible(os.path.join(edir, "VulgClementine.csv"))
     jps = load_sefaria_jps(src)
     jps_source = "sefaria"
     if len(jps) < 20000:
@@ -651,6 +654,15 @@ def main():
                 cands += [r for r in engrefs if r[1] > 0]
                 cands.append((hc, hv))
                 lxx, lxxref = lxx_lookup(code, cands)
+                # Vulgate: TVTMS Latin ref, then the Greek ref actually used, then English, then Hebrew
+                lcands = []
+                lm = h2l.get((code, hc, hv))
+                if lm and lm[0] == code:
+                    lcands.append((lm[1], lm[2]))
+                if lxxref:
+                    lcands.append(tuple(map(int, lxxref.split(":"))))
+                lcands += [r for r in engrefs if r[1] > 0] + [(hc, hv)]
+                la = next((vul[(engname, c, v)] for (c, v) in lcands if (engname, c, v) in vul), None)
                 en = {}
                 j = jps.get((sefname, hc, hv))
                 if j:
@@ -670,6 +682,8 @@ def main():
                     verse["lxx"] = lxx
                     if lxxref != f"{hc}:{hv}":
                         verse["lr"] = lxxref
+                if la:
+                    verse["la"] = la
                 chapters[hc].append(verse)
         elif section == "dc":
             keys = sorted(k for k in swete if k[0] == stem)
@@ -679,7 +693,10 @@ def main():
                     t = bible.get((engname, c, v))
                     if t:
                         en[tag] = t
-                chapters[c].append({"v": v, "lxx": swete[(stem, c, v)], "en": en})
+                rec = {"v": v, "lxx": swete[(stem, c, v)], "en": en}
+                if (engname, c, v) in vul:
+                    rec["la"] = vul[(engname, c, v)]
+                chapters[c].append(rec)
         else:  # nt
             keys = [k for k in tagnt if k[0] == code]
             for (_, c, v) in keys:
@@ -688,7 +705,10 @@ def main():
                     t = bible.get((engname, c, v))
                     if t:
                         en[tag] = t
-                chapters[c].append({"v": v, "w": [compact_word(w) for w in tagnt[(code, c, v)]], "en": en})
+                rec = {"v": v, "w": [compact_word(w) for w in tagnt[(code, c, v)]], "en": en}
+                if (engname, c, v) in vul:
+                    rec["la"] = vul[(engname, c, v)]
+                chapters[c].append(rec)
 
         if not chapters:
             log("WARNING: no data for", code)

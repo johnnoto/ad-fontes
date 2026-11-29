@@ -59,6 +59,7 @@
       <label><input type="checkbox" name="interlinear"> Word-by-word English glosses</label>
       <label><input type="checkbox" name="translit"> Transliteration with glosses</label>
       <label><input type="checkbox" name="lxx"> Septuagint Greek (Old Testament)</label>
+      <label><input type="checkbox" name="latin"> Latin Vulgate</label>
       <label><input type="checkbox" name="english"> English translation</label>
     </fieldset>
     <fieldset>
@@ -72,6 +73,15 @@
       <label><input type="radio" name="dcEng" value="drc"> Deuterocanon: Douay-Rheims</label>
     </fieldset>
     <fieldset>
+      <legend>AI companion</legend>
+      <p class="fine-print">Tap a word to see it in Hebrew, Greek, Latin and English, explained by your own AI using this site's guiding prompts. Without a key you can still open each study in Claude or ChatGPT.</p>
+      <label><input type="radio" name="aiProvider" value="claude" data-ai-provider> Claude</label>
+      <label><input type="radio" name="aiProvider" value="openai" data-ai-provider> ChatGPT</label>
+      <label class="stack"><span id="aiKeyLabel">API key</span><input type="password" id="aiKey" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
+      <label class="stack"><span>Model</span><input type="text" id="aiModel" autocomplete="off" spellcheck="false"></label>
+      <p class="fine-print">Your key is stored only in this browser and sent only to Anthropic or OpenAI. Get one at console.anthropic.com or platform.openai.com.</p>
+    </fieldset>
+    <fieldset>
       <legend>Page</legend>
       <label class="range">Text size <input type="range" name="size" min="0.85" max="1.5" step="0.05"></label>
       <label><input type="checkbox" name="night"> Night reading</label>
@@ -81,6 +91,7 @@
 </dialog>
 
 <script src="morph.js"></script>
+<script src="companion.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

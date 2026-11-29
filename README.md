@@ -6,11 +6,40 @@ A Bible reader built around the original languages. The Hebrew of the Old Testam
 
 | Part | Primary text | Beneath it |
 |---|---|---|
-| Old Testament (39 books) | Hebrew: Westminster Leningrad Codex, with cantillation | Septuagint Greek (Swete), English (JPS 1917, YLT or KJV), optional word-by-word glosses |
-| Deuterocanon (Tobit, Judith, Wisdom, Sirach, Baruch, 1–2 Maccabees) | Septuagint Greek (Swete) | English (KJV Apocrypha or Douay-Rheims) |
-| New Testament (27 books) | Greek: Textus Receptus, Scrivener 1894 | English (KJV or YLT), optional word-by-word glosses |
+| Old Testament (39 books) | Hebrew: Westminster Leningrad Codex, with cantillation | Septuagint Greek (Swete), Latin Vulgate, English (JPS 1917, YLT or KJV), optional word-by-word glosses |
+| Deuterocanon (Tobit, Judith, Wisdom, Sirach, Baruch, 1–2 Maccabees) | Septuagint Greek (Swete) | Latin Vulgate, English (KJV Apocrypha or Douay-Rheims) |
+| New Testament (27 books) | Greek: Textus Receptus, Scrivener 1894 | Latin Vulgate, English (KJV or YLT), optional word-by-word glosses |
 
-Reading features:
+## The AI companion: a Rosetta Stone for every word
+
+Tap any Hebrew or Greek word and the companion lines it up in four languages (Hebrew, Greek, Latin and English) on one card, then explains it:
+- what the word means **in this verse**, with an English rendering fitted to the words around it,
+- what the Greek word meant from Homer to Irenaeus (about 800 BC – AD 200),
+- the Hebrew beneath it, and how the Hebrew and Greek color each other through the Septuagint,
+- the word St. Jerome chose in the Vulgate,
+- threads to related verses (each one a link), drawing on the path you've taken through the text,
+- and where to read next.
+
+Tap a verse number to study the whole verse. Ask follow-up questions in the panel.
+
+It runs on **the reader's own AI**:
+- **With an API key** (Claude or ChatGPT, entered under Display → AI companion), answers stream into the page. The key stays in that browser and is sent only to Anthropic or OpenAI.
+- **Without a key**, "Open in Claude" or "Open in ChatGPT" opens the reader's own chat with the full guided prompt filled in (and copied to the clipboard).
+
+### Editing the companion's instructions
+
+Everyone's AI gets the same guidance, and you set it. The prompts are plain text in `site/prompts/`:
+
+| File | Used for |
+|---|---|
+| `guide.md` | The standing instructions: read as a Catholic with all Scripture true, the Greek from 800 BC to AD 200, the Hebrew beneath, the Latin, English in context, clearing away heresy, threads, supported reading, and the purpose behind it all |
+| `word.md` | The request for a single word, including the four-line Rosetta card format |
+| `verse.md` | The request for a whole verse |
+
+Edit them on GitHub and the live site uses the new wording after the next deploy. `{{placeholders}}` are filled in by the app; keep the four `HEB:/GRK:/LAT:/ENG:` lines in `word.md`, because the card is built from them.
+
+## Reading features
+
 - Click any Hebrew or Greek word to see its morphemes (prefix, root, suffix), a plain-English parsing, its Strong's number and a lexicon entry.
 - Interlinear mode stacks an English gloss (and optionally a transliteration) under each word.
 - Hebrew pointing can be shown in full, as vowels only, or as consonants only.
@@ -37,6 +66,8 @@ cd site && python3 -m http.server 8000                      # open http://localh
 | File | What it does |
 |---|---|
 | `site/app.js` | Reader: routing (`#/Gen/1/5`), rendering, word study panel, settings |
+| `site/companion.js` | AI companion: prompts, streaming from Claude/OpenAI, Rosetta card, chat, reading path |
+| `site/prompts/*.md` | The companion's guiding prompts (edit these to change how the AI reads) |
 | `site/morph.js` | Turns morphology codes (`HVqp3ms`, `V-AAI-3S`) into plain English |
 | `site/style.css` | All styling; the palette and fonts are defined at the top |
 | `build/books.py` | Book list: names, order, and the matching file in each source |
@@ -63,6 +94,7 @@ STEPBible's amalgamated Greek NT tags every word with accents, an English gloss 
 
 ## Ideas for next steps
 
+- Save companion studies as personal notes attached to verses
 - Search by English, by Hebrew/Greek word, or by Strong's number ("show every occurrence of חֶסֶד")
 - Septuagint word-level tagging (a tagged LXX would make the Greek clickable too)
 - A Vulgate layer (Clementine Vulgate is public domain)
@@ -75,7 +107,7 @@ STEPBible's amalgamated Greek NT tags every word with accents, an English gloss 
 - **Textus Receptus:** [Dr. Maurice A. Robinson](https://github.com/byztxt/greektext-textus-receptus), public domain
 - **Septuagint:** H. B. Swete (1887–1894), public domain, via [jtauber/lxx-swete](https://github.com/jtauber/lxx-swete)
 - **JPS 1917:** [Sefaria](https://www.sefaria.org) public export (public domain text); fallback from CrossWire via scrollmapper
-- **KJV, KJV Apocrypha, YLT, Douay-Rheims:** public domain, via [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases)
+- **Clementine Vulgate, KJV, KJV Apocrypha, YLT, Douay-Rheims:** public domain, via [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases)
 - **Fonts:** Noto Serif Hebrew, GFS Didot, Alegreya (SIL Open Font License, via Google Fonts)
 
 Scripture tagging from STEP Bible by Tyndale House, Cambridge, licensed under CC BY 4.0.
