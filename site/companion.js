@@ -13,8 +13,9 @@
   const PROVIDERS = {
     claude: { name: "Claude", defaultModel: "claude-sonnet-5-5", openUrl: "https://claude.ai/new?q=" },
     openai: { name: "ChatGPT", defaultModel: "gpt-6.2-sol", openUrl: "https://chatgpt.com/?q=" },
+    gemini: { name: "Gemini", defaultModel: "gemini-3.8-flash", openUrl: null },
   };
-  const ai = Object.assign({ provider: "claude", keys: {}, models: {} }, store.get("ai", {}));
+  const ai = Object.assign({ provider: "gemini", keys: {}, models: {} }, store.get("ai", {}));
   const saveAI = () => store.set("ai", ai);
   const model = () => ai.models[ai.provider] || PROVIDERS[ai.provider].defaultModel;
   const hasKey = () => !!(ai.keys[ai.provider] || "").trim();
@@ -121,23 +122,33 @@
   }
 
   // ------------------------------------------------------------------ model calls (streaming)
-  async function stream(system, messages, onText, signal) {
+  async function stream(system, messages, onText, signal, maxTokens = 3000) {
     const key = (ai.keys[ai.provider] || "").trim();
     let res;
-    if (ai.provider === "claude") {
+    if (ai.provider === "gemini") {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model())}:streamGenerateContent?alt=sse`, {
+        method: "POST", signal,
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: messages.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+          generationConfig: { maxOutputTokens: maxTokens + 8000 },  // headroom for the model's own thinking
+        }),
+      });
+    } else if (ai.provider === "claude") {
       res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST", signal,
         headers: {
           "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01",
           "anthropic-dangerous-direct-browser-access": "true",
         },
-        body: JSON.stringify({ model: model(), max_tokens: 2000, system, messages, stream: true }),
+        body: JSON.stringify({ model: model(), max_tokens: maxTokens, system, messages, stream: true }),
       });
     } else {
       res = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST", signal,
         headers: { "content-type": "application/json", authorization: "Bearer " + key },
-        body: JSON.stringify({ model: model(), max_completion_tokens: 2000, stream: true,
+        body: JSON.stringify({ model: model(), max_completion_tokens: maxTokens, stream: true,
           messages: [{ role: "system", content: system }, ...messages] }),
       });
     }
@@ -168,6 +179,10 @@
         if (ai.provider === "claude") {
           if (j.type === "content_block_delta" && j.delta && j.delta.type === "text_delta") piece = j.delta.text;
           if (j.type === "error") throw new Error(j.error && j.error.message);
+        } else if (ai.provider === "gemini") {
+          const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+          piece = parts.filter((x) => x.text && !x.thought).map((x) => x.text).join("");
+          if (j.error) throw new Error(j.error.message);
         } else piece = (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) || "";
         if (piece) { full += piece; onText(full); }
       }
@@ -177,7 +192,8 @@
 
   function errorText(e) {
     const who = PROVIDERS[ai.provider].name;
-    if (e.status === 401 || e.status === 403) return `${who} rejected the API key. Check the key under Display → AI companion.`;
+    if (e.status === 401 || e.status === 403 || (e.status === 400 && /api key/i.test(e.message))) return `${who} rejected the API key. Check the key under Display → AI companion.`;
+    if (e.status === 429 && ai.provider === "gemini") return "You've reached Gemini's free limit for now. Wait a minute (or until tomorrow for the daily limit) and try again.";
     if (e.status === 404) return `${who} doesn't recognize the model “${model()}”. Change it under Display → AI companion.`;
     if (e.status === 429) return `${who} says you've hit a rate or spending limit. Wait a moment, or check your account.`;
     if (e.status) return `${who} returned an error: ${e.message}`;
@@ -316,7 +332,7 @@
       keyIn.value = ai.keys[ai.provider] || "";
       modelIn.value = ai.models[ai.provider] || "";
       modelIn.placeholder = PROVIDERS[ai.provider].defaultModel;
-      $("#aiKeyLabel").textContent = ai.provider === "claude" ? "Anthropic API key" : "OpenAI API key";
+      $("#aiKeyLabel").textContent = { claude: "Anthropic API key", openai: "OpenAI API key", gemini: "Google AI Studio API key (free)" }[ai.provider];
     };
     prov.forEach((r) => r.addEventListener("change", () => { ai.provider = r.value; saveAI(); sync(); render(); document.dispatchEvent(new Event("adfontes:ai")); }));
     keyIn.addEventListener("input", () => { ai.keys[ai.provider] = keyIn.value.trim(); saveAI(); render(); document.dispatchEvent(new Event("adfontes:ai")); });
@@ -397,7 +413,7 @@
             ctx.onVerse(+v, data);
           }
         };
-        const full = await stream(guide, [{ role: "user", content: user }], (t) => { if (trJob === job) deliver(t, false); }, job.abort.signal);
+        const full = await stream(guide, [{ role: "user", content: user }], (t) => { if (trJob === job) deliver(t, false); }, job.abort.signal, 9000);
         if (trJob !== job) return;
         deliver(full, true);
         trSave(key, cache);

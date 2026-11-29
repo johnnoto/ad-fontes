@@ -255,7 +255,7 @@
       const e = chapter.verses.map((v) => englishFor(v, section)).find(Boolean);
       const FULL = { jps: "the JPS 1917 translation", kjv: "the King James Version", ylt: "Young’s Literal Translation", drc: "the Douay-Rheims" };
       const pub = e ? FULL[e[0]] : "a published translation";
-      box.innerHTML = `<div class="no-key"><p>The English below is ${esc(pub)}. To read English translated live from the ${esc(lang)}, add your Claude or ChatGPT key under Display, or open this chapter in your own AI.</p>
+      box.innerHTML = `<div class="no-key"><p>The English below is ${esc(pub)}. To read English translated live from the ${esc(lang)}, add an AI key under Display (a Gemini key from Google AI Studio is free), or open this chapter in your own AI.</p>
         <div class="row"><button class="btn primary" data-chapter-open="claude">Translate in Claude</button><button class="btn" data-chapter-open="openai">Translate in ChatGPT</button><button class="btn" data-chapter-open="copy">Copy prompt</button></div>
         <p class="fine-print" id="chapNote" aria-live="polite"></p></div>`;
     }
@@ -464,7 +464,7 @@
       <h2>The companion</h2>
       <p>Tap any Hebrew or Greek word and the companion sets it beside its Greek, Latin and English counterparts, like the Rosetta Stone, and explains it: its meaning in this verse, the Greek word from Homer to Irenaeus, the Hebrew beneath it, St. Jerome’s Latin, and threads to related passages. Tap a verse number to study the whole verse, and ask follow-up questions as you go.</p>
       <p>It reads as the Church reads: all of Sacred Scripture is inspired and true. It clears away misreadings so you reach the substance, and it always sends you back into the text. The aim is that each reader meets Jesus Christ in His word, buys from Him gold tried in the fire and white raiment (<a href="#/Rev/3/18">Revelation 3:18</a>), and is clothed for the wedding feast of the Lamb.</p>
-      <p>It runs on your own Claude or ChatGPT. Add an API key under Display to see answers here, or open any study in your own Claude or ChatGPT with the guiding prompt filled in.</p>
+      <p>It runs on your own AI. A Gemini key from Google AI Studio is free; Claude and ChatGPT keys are billed per use. Add a key under Display to see answers here, or open any study in your own Claude or ChatGPT with the guiding prompt filled in.</p>
       <h2>Texts</h2>
       <dl>
         <dt>Hebrew Old Testament</dt>

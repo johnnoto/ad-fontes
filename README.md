@@ -27,7 +27,10 @@ Tap any Hebrew or Greek word and the companion lines it up in four languages (He
 Tap a verse number to study the whole verse. Ask follow-up questions in the panel.
 
 It runs on **the reader's own AI**:
-- **With an API key** (Claude or ChatGPT, entered under Display → AI companion), answers stream into the page. The key stays in that browser and is sent only to Anthropic or OpenAI.
+- **With an API key** (entered under Display → AI companion), answers stream into the page. The key stays in that browser and is sent only to that provider.
+  - **Gemini (free):** a key from aistudio.google.com/apikey needs no card. It is rate-limited, and Google may use free-tier requests to improve its products. This is the default.
+  - **Claude:** billed per use; Haiku 5.5 (`claude-haiku-5-5`) is the low-cost choice, Sonnet 5.5 the default.
+  - **ChatGPT:** billed per use.
 - **Without a key**, "Open in Claude" or "Open in ChatGPT" opens the reader's own chat with the full guided prompt filled in (and copied to the clipboard).
 
 ### Editing the companion's instructions
