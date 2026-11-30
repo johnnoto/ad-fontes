@@ -34,6 +34,19 @@ clone https://github.com/scrollmapper/bible_databases.git bible_databases \
 mkdir -p english
 cp bible_databases/formats/csv/{KJV,KJVA,YLT,DRC,JPS,VulgClementine}.csv english/
 
+echo "Word alignments: English linked to Hebrew and Greek (Clear Bible, CC BY 4.0)"
+clone https://github.com/Clear-Bible/Alignments.git alignments \
+  "/data/eng/alignments/BSB/WLCM-BSB-manual.json" "/data/eng/alignments/BSB/SBLGNT-BSB-manual.json" \
+  "/data/eng/alignments/YLT/WLC-YLT-manual.json" "/data/eng/alignments/YLT/SBLGNT-YLT-manual.json" \
+  "/data/eng/targets/BSB/*.tsv" "/data/eng/targets/YLT/*.tsv" \
+  "/data/sources/WLCM.tsv" "/data/sources/WLC.tsv" "/data/sources/SBLGNT.tsv"
+
+echo "Dictionaries: Brown-Driver-Briggs, Strong's, Abbott-Smith, Liddell-Scott-Jones"
+clone https://github.com/openscriptures/HebrewLexicon.git HebrewLexicon /BrownDriverBriggs.xml /LexicalIndex.xml /HebrewStrong.xml
+clone https://github.com/openscriptures/strongs.git strongs /greek/StrongsGreekDictionaryXML_1.4/strongsgreek.xml
+clone https://github.com/translatable-exegetical-tools/Abbott-Smith.git Abbott-Smith /abbott-smith.tei.xml
+clone https://github.com/PerseusDL/lexica.git lexica "/CTS_XML_TEI/perseus/pdllex/grc/lsj/*.xml"
+
 echo "Sefaria: JPS 1917 from Sefaria's public export (optional)"
 python3 "$HERE/fetch_sefaria.py" sefaria || echo "  Sefaria export unavailable; the build will use the JPS fallback."
 echo "Sources ready in $(pwd)"

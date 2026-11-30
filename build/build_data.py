@@ -594,12 +594,47 @@ def write_json(path, obj):
 
 # ---------------------------------------------------------------- Main build
 
+POSSESSIVE = {"his", "her", "your", "my", "our", "their", "its", "thy", "thine", "him", "them", "me", "us", "you"}
+HEB_FUNCTION = {"and", "the", "in", "to", "for", "from", "with", "of", "like", "as", "when", "on", "by", "a", "an",
+                "at", "into", "upon", "so", "but", "then", "that", "how", "is", "are", "be", "was", "o"}
+
+
+def root_strong(w, testament):
+    """Base Strong's number of a word's root (H1234 / G1234), skipping Hebrew prefix codes (H9xxx)."""
+    segs = (w.get("s") or "").split("/")
+    if testament == "ot":
+        main = next((x for x in segs if "{" in x), None) or next((x for x in segs if re.match(r"H\d", x) and not x.startswith("H9")), "")
+    else:
+        main = segs[0]
+    m = re.search(r"([HG])(\d+)", main)
+    return f"{m.group(1)}{int(m.group(2)):04d}" if m else None
+
+
+def aligned_renderings(aligned):
+    """{(verse key): {"t","a"}} -> {(verse key, word index): english phrase}"""
+    out = {}
+    for key, rec in aligned.items():
+        if not isinstance(rec, dict):
+            continue
+        per = defaultdict(list)
+        for ti, a in enumerate(rec["a"]):
+            for wi in ([a] if isinstance(a, int) else a):
+                if wi is not None and wi >= 0:
+                    per[wi].append(ti)
+        for wi, tis in per.items():
+            words = [re.sub(r"[^\w’'-]", "", rec["t"][ti]).strip() for ti in tis]
+            out[(key, wi)] = " ".join(x for x in words if x)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
     ap.add_argument("--out", required=True)
     args = ap.parse_args()
     src, out = args.src, args.out
+    import align
+    import lexicons
 
     tahot = parse_tahot(src)
     forms = GreekForms()
@@ -624,6 +659,20 @@ def main():
         jps = {k: restore_jps(v) for k, v in raw.items()}
         jps_source = "crosswire"
 
+    # ---- word alignments (Clear Bible): English tokens linked to the words we display
+    adir = os.path.join(src, "alignments", "data")
+    aligned = {}
+    if os.path.isdir(adir):
+        heb_words = {k: [w["h"].replace("/", "") for w in v["w"]] for k, v in tahot.items()}
+        grk_words = {k: [w["h"] for w in v] for k, v in tagnt.items()}
+        A = lambda *p: os.path.join(adir, *p)  # noqa: E731
+        aligned["bsb_ot"] = align.build_translation(A("eng/alignments/BSB/WLCM-BSB-manual.json"), A("eng/targets/BSB/ot_BSB.tsv"), A("sources/WLCM.tsv"), "ot", heb_words)
+        aligned["ylt_ot"] = align.build_translation(A("eng/alignments/YLT/WLC-YLT-manual.json"), A("eng/targets/YLT/ot_YLT.tsv"), A("sources/WLC.tsv"), "ot", heb_words)
+        aligned["bsb_nt"] = align.build_translation(A("eng/alignments/BSB/SBLGNT-BSB-manual.json"), A("eng/targets/BSB/nt_BSB.tsv"), A("sources/SBLGNT.tsv"), "nt", grk_words, True)
+        aligned["ylt_nt"] = align.build_translation(A("eng/alignments/YLT/SBLGNT-YLT-manual.json"), A("eng/targets/YLT/nt_YLT.tsv"), A("sources/SBLGNT.tsv"), "nt", grk_words, True)
+    else:
+        log("No alignment data: English will not be word-linked")
+
     stem_of = {b[0]: b[4] for b in BOOKS}
     lxx_book_of_tvtms = {"Ezk": "Ezk", "Jol": "Jol", "Nam": "Nam", "Sng": "Sng"}
 
@@ -637,42 +686,46 @@ def main():
                 return t, f"{c}:{v}"
         return None, None
 
+    english = defaultdict(dict)       # translation id -> {(code, c, v): text or {"t","a"}}
+    lxx_used = {}                     # (swete stem, c, v) -> (code, c, v) where it is shown
     index = {"books": [], "jps_source": jps_source}
 
     for code, name, orig, section, stem, engname, sefname in BOOKS:
         chapters = defaultdict(list)
         if section == "ot":
-            keys = [k for k in tahot if k[0] == code]
-            for (_, hc, hv) in keys:
-                rec = tahot[(code, hc, hv)]
+            for (_, hc, hv) in [k for k in tahot if k[0] == code]:
+                key = (code, hc, hv)
+                rec = tahot[key]
                 engrefs = rec["eng"]
-                # Septuagint: TVTMS Greek ref, then English ref, then Hebrew ref
                 cands = []
-                g = h2g.get((code, hc, hv))
+                g = h2g.get(key)
                 if g and g[0] == lxx_book_of_tvtms.get(code, code):
                     cands.append((g[1], g[2]))
                 cands += [r for r in engrefs if r[1] > 0]
                 cands.append((hc, hv))
                 lxx, lxxref = lxx_lookup(code, cands)
-                # Vulgate: TVTMS Latin ref, then the Greek ref actually used, then English, then Hebrew
                 lcands = []
-                lm = h2l.get((code, hc, hv))
+                lm = h2l.get(key)
                 if lm and lm[0] == code:
                     lcands.append((lm[1], lm[2]))
                 if lxxref:
                     lcands.append(tuple(map(int, lxxref.split(":"))))
                 lcands += [r for r in engrefs if r[1] > 0] + [(hc, hv)]
                 la = next((vul[(engname, c, v)] for (c, v) in lcands if (engname, c, v) in vul), None)
-                en = {}
-                j = jps.get((sefname, hc, hv))
-                if j:
-                    en["jps"] = j
+                if key in aligned.get("bsb_ot", {}):
+                    english["bsb"][key] = aligned["bsb_ot"][key]
+                if key in aligned.get("ylt_ot", {}):
+                    english["ylt"][key] = aligned["ylt_ot"][key]
+                if jps.get((sefname, hc, hv)):
+                    english["jps"][key] = jps[(sefname, hc, hv)]
                 for tag, bible in (("kjv", kjv), ("ylt", ylt)):
+                    if tag in english and key in english[tag]:
+                        continue
                     parts = [bible.get((engname, c, v)) for (c, v) in engrefs]
                     parts = [p for p in parts if p]
                     if parts:
-                        en[tag] = " ".join(parts)
-                verse = {"v": hv, "w": [compact_word(w) for w in rec["w"]], "en": en}
+                        english[tag][key] = " ".join(parts)
+                verse = {"v": hv, "w": [compact_word(w) for w in rec["w"]]}
                 real_eng = [r for r in engrefs if r[1] > 0]
                 if real_eng and real_eng != [(hc, hv)]:
                     verse["er"] = ", ".join(f"{c}:{v}" for c, v in real_eng)
@@ -680,32 +733,34 @@ def main():
                     verse["er"] = "title"
                 if lxx:
                     verse["lxx"] = lxx
+                    lc, lv = map(int, lxxref.split(":"))
+                    lxx_used.setdefault((stem, lc, lv), key)
                     if lxxref != f"{hc}:{hv}":
                         verse["lr"] = lxxref
                 if la:
                     verse["la"] = la
                 chapters[hc].append(verse)
         elif section == "dc":
-            keys = sorted(k for k in swete if k[0] == stem)
-            for (_, c, v) in keys:
-                en = {}
+            for (_, c, v) in sorted(k for k in swete if k[0] == stem):
+                key = (code, c, v)
                 for tag, bible in (("kjv", kjva), ("drc", drc)):
-                    t = bible.get((engname, c, v))
-                    if t:
-                        en[tag] = t
-                rec = {"v": v, "lxx": swete[(stem, c, v)], "en": en}
+                    if bible.get((engname, c, v)):
+                        english[tag][key] = bible[(engname, c, v)]
+                rec = {"v": v, "lxx": swete[(stem, c, v)]}
+                lxx_used.setdefault((stem, c, v), key)
                 if (engname, c, v) in vul:
                     rec["la"] = vul[(engname, c, v)]
                 chapters[c].append(rec)
         else:  # nt
-            keys = [k for k in tagnt if k[0] == code]
-            for (_, c, v) in keys:
-                en = {}
+            for (_, c, v) in [k for k in tagnt if k[0] == code]:
+                key = (code, c, v)
+                for tag in ("ylt", "bsb"):
+                    if key in aligned.get(tag + "_nt", {}):
+                        english[tag][key] = aligned[tag + "_nt"][key]
                 for tag, bible in (("kjv", kjv), ("ylt", ylt)):
-                    t = bible.get((engname, c, v))
-                    if t:
-                        en[tag] = t
-                rec = {"v": v, "w": [compact_word(w) for w in tagnt[(code, c, v)]], "en": en}
+                    if key not in english[tag] and bible.get((engname, c, v)):
+                        english[tag][key] = bible[(engname, c, v)]
+                rec = {"v": v, "w": [compact_word(w) for w in tagnt[key]]}
                 if (engname, c, v) in vul:
                     rec["la"] = vul[(engname, c, v)]
                 chapters[c].append(rec)
@@ -716,15 +771,100 @@ def main():
         for c, verses in chapters.items():
             verses.sort(key=lambda x: x["v"])
             write_json(os.path.join(out, code, f"{c}.json"), {"b": code, "c": c, "verses": verses})
-        index["books"].append({
-            "code": code, "name": name, "orig": orig, "section": section,
-            "chapters": sorted(chapters.keys()),
-        })
-        log(f"{code}: {len(chapters)} chapters")
+        index["books"].append({"code": code, "name": name, "orig": orig, "section": section, "chapters": sorted(chapters.keys())})
 
+    # ---- English translations, one file per chapter
+    for tr, verses in english.items():
+        by_ch = defaultdict(dict)
+        for (code, c, v), val in verses.items():
+            by_ch[(code, c)][str(v)] = val
+        for (code, c), d in by_ch.items():
+            write_json(os.path.join(out, "en", tr, code, f"{c}.json"), d)
+        log(f"English {tr}: {len(verses)} verses")
+    index["translations"] = {
+        "ot": [["bsb", "Berean Standard Bible", 1], ["ylt", "Young’s Literal", 1], ["jps", "JPS 1917", 0], ["kjv", "King James", 0]],
+        "nt": [["ylt", "Young’s Literal (from the TR)", 1], ["kjv", "King James (from the TR)", 0], ["bsb", "Berean Standard Bible", 1]],
+        "dc": [["kjv", "KJV Apocrypha (from the Greek)", 0], ["drc", "Douay-Rheims (from the Latin)", 0]],
+    }
+
+    # ---- concordance: every occurrence of each word, with how the BSB renders it
+    conc = defaultdict(lambda: {"o": [], "r": defaultdict(int)})
+    for testament, verses, ren in (("ot", tahot, aligned_renderings(aligned.get("bsb_ot", {}))),
+                                   ("nt", tagnt, aligned_renderings(aligned.get("bsb_nt", {})))):
+        for key, rec in verses.items():
+            words = rec["w"] if testament == "ot" else rec
+            ref = f"{key[0]}.{key[1]}.{key[2]}"
+            for wi, w in enumerate(words):
+                st = root_strong(w, testament)
+                if not st:
+                    continue
+                eng = ren.get((key, wi), "")
+                if eng and testament == "ot" and "/" in w["h"]:
+                    toks = eng.split()
+                    while len(toks) > 1 and toks[0].lower() in HEB_FUNCTION:
+                        toks.pop(0)
+                    eng = " ".join(toks)
+                form = re.sub(r"[֑-ֽ֯]", "", w["h"].replace("/", "")) if testament == "ot" else re.sub(r"[,.;·:!?]+$", "", w["h"])
+                c = conc[st]
+                c["o"].append([ref, wi, form, eng])
+                if eng:
+                    proper = (w.get("m") or "").replace("/", "").find("Np") >= 0 or "N-PRI" in (w.get("m") or "") or "-P" in (w.get("m") or "")[-2:]
+                    toks = (eng if proper else eng.lower()).split()
+                    while len(toks) > 1 and toks[0].lower() in HEB_FUNCTION | POSSESSIVE:
+                        toks.pop(0)
+                    c["r"][" ".join(toks)] += 1
+
+    # Septuagint occurrences of Greek words, matched by the inflected forms seen in the NT
+    form_strongs = defaultdict(set)
+    for key, ws in tagnt.items():
+        for w in ws:
+            st = root_strong(w, "nt")
+            if st:
+                form_strongs[acute(re.sub(r"[^\ẁ-ͯ]", "", unicodedata.normalize("NFD", w["h"]))).lower()].add(st)
+    lxx_hits = defaultdict(list)
+    for (stem, c, v), text in swete.items():
+        ref = lxx_used.get((stem, c, v))
+        if not ref:
+            continue
+        seen = set()
+        for tok in text.split():
+            k = acute(re.sub(r"[^\ẁ-ͯ]", "", unicodedata.normalize("NFD", tok))).lower()
+            for st in form_strongs.get(k, ()):
+                if st not in seen:
+                    seen.add(st)
+                    lxx_hits[st].append(f"{ref[0]}.{ref[1]}.{ref[2]}")
+    order = {b[0]: i for i, b in enumerate(BOOKS)}
+
+    def canon(ref):
+        b, c, v = ref.split(".")
+        return (order.get(b, 99), int(c), int(v))
+
+    shards = defaultdict(dict)
+    for st, c in conc.items():
+        c["o"].sort(key=lambda o: (canon(o[0]), o[1]))
+        rec = {"n": len(c["o"]), "o": c["o"],
+               "r": sorted(([k, n] for k, n in c["r"].items()), key=lambda x: -x[1])[:16]}
+        if st[0] == "G" and lxx_hits.get(st):
+            hits = lxx_hits[st]
+            hits = sorted(set(hits), key=canon)
+            rec["lxx"] = {"n": len(hits), "o": hits[:600]}
+        shards[(st[0], int(st[1:]) // 100)][st] = rec
+    total = 0
+    for (letter, sh), d in shards.items():
+        p = os.path.join(out, "conc", letter, f"{sh:02d}.json")
+        write_json(p, d)
+        total += os.path.getsize(p)
+    log(f"concordance: {len(conc)} words, {total / 1e6:.1f} MB")
+
+    # ---- dictionaries
     lexdir = os.path.join(src, "STEPBible-Data", "Lexicons")
     write_lexicon(parse_lexicon(glob.glob(os.path.join(lexdir, "TBESH*.txt"))[0]), "H", out)
     write_lexicon(parse_lexicon(glob.glob(os.path.join(lexdir, "TBESG*.txt"))[0]), "G", out)
+    if os.path.isdir(os.path.join(src, "HebrewLexicon")):
+        lexicons.write_dict(lexicons.build_hebrew(src), "H", out)
+    if os.path.isdir(os.path.join(src, "Abbott-Smith")):
+        lemmas = {k: v for k, v in forms.lemma.items() if len(k) == 5}
+        lexicons.write_dict(lexicons.build_greek(src, lemmas), "G", out)
     write_json(os.path.join(out, "index.json"), index)
     log("done")
 

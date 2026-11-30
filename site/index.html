@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ad Fontes</title>
-<meta name="description" content="The Bible in Hebrew and Greek, with the Septuagint and English beneath to support the original.">
+<meta name="description" content="The Bible in Hebrew, Greek, Latin and English side by side, with every original word linked to its English, its dictionaries and its concordance.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Hebrew:wght@400;600&family=GFS+Didot&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -20,18 +20,26 @@
     <button class="btn place" id="placeBtn" aria-haspopup="dialog"><span id="placeLabel">Genesis 1</span></button>
     <button class="btn icon" id="next" aria-label="Next chapter">›</button>
   </div>
-  <button class="btn" id="settingsBtn" aria-haspopup="dialog" aria-expanded="false">Display</button>
+  <div class="bar-right">
+    <div class="seg" role="radiogroup" aria-label="Layout" id="viewSeg">
+      <button role="radio" data-view="polyglot" title="Languages side by side">Polyglot</button>
+      <button role="radio" data-view="reader" title="Original with support beneath">Reader</button>
+      <button role="radio" data-view="interlinear" title="Word by word">Interlinear</button>
+    </div>
+    <button class="btn" id="settingsBtn" aria-haspopup="dialog" aria-expanded="false">Display</button>
+  </div>
 </header>
 
-<div class="layout">
-  <main id="text" tabindex="-1">
-    <div id="chapter" aria-live="polite"></div>
-  </main>
-  <aside id="study" aria-label="Word study" hidden>
-    <button class="close" id="studyClose" aria-label="Close word study">×</button>
-    <div id="studyBody"></div>
-  </aside>
-</div>
+<main id="text" tabindex="-1">
+  <div id="chapter" aria-live="polite"></div>
+</main>
+
+<aside id="study" aria-label="Word study" hidden>
+  <button class="close" id="studyClose" aria-label="Close word study">×</button>
+  <div id="studyBody"></div>
+</aside>
+
+<div id="wordbar" aria-hidden="true"></div>
 
 <dialog id="navigator" aria-label="Choose a book and chapter">
   <div class="dlg-head">
@@ -49,43 +57,25 @@
   </div>
   <form id="settingsForm" method="dialog">
     <fieldset>
+      <legend>Languages shown beside the original</legend>
+      <label><input type="checkbox" name="english"> English</label>
+      <label><input type="checkbox" name="lxx"> Greek Septuagint (Old Testament)</label>
+      <label><input type="checkbox" name="latin"> Latin Vulgate</label>
+    </fieldset>
+    <fieldset id="trFieldset">
+      <legend>English translation</legend>
+      <div id="trChoices"></div>
+      <p class="fine-print">Translations marked “linked” are aligned word by word: point at an original word to see its English, or at an English word to see what it translates.</p>
+    </fieldset>
+    <fieldset>
       <legend>Hebrew pointing</legend>
       <label><input type="radio" name="marks" value="full"> Vowels and cantillation</label>
       <label><input type="radio" name="marks" value="vowels"> Vowels only</label>
       <label><input type="radio" name="marks" value="none"> Consonants only</label>
     </fieldset>
     <fieldset>
-      <legend>Beneath the original</legend>
-      <label><input type="checkbox" name="interlinear"> Word-by-word English glosses</label>
-      <label><input type="checkbox" name="translit"> Transliteration with glosses</label>
-      <label><input type="checkbox" name="lxx"> Septuagint Greek (Old Testament)</label>
-      <label><input type="checkbox" name="latin"> Latin Vulgate</label>
-      <label><input type="checkbox" name="english"> English translation</label>
-    </fieldset>
-    <fieldset>
-      <legend>Where the English comes from</legend>
-      <label><input type="radio" name="engSource" value="ai"> Translated live from the Hebrew and Greek by your AI</label>
-      <label><input type="radio" name="engSource" value="published"> A published translation</label>
-    </fieldset>
-    <fieldset>
-      <legend>Published translation (and fallback without an AI key)</legend>
-      <label><input type="radio" name="otEng" value="jps"> Old Testament: JPS 1917 (from the Hebrew)</label>
-      <label><input type="radio" name="otEng" value="ylt"> Old Testament: Young’s Literal</label>
-      <label><input type="radio" name="otEng" value="kjv"> Old Testament: King James</label>
-      <label><input type="radio" name="ntEng" value="kjv"> New Testament: King James (from the TR)</label>
-      <label><input type="radio" name="ntEng" value="ylt"> New Testament: Young’s Literal</label>
-      <label><input type="radio" name="dcEng" value="kjv"> Deuterocanon: KJV Apocrypha (from the Greek)</label>
-      <label><input type="radio" name="dcEng" value="drc"> Deuterocanon: Douay-Rheims</label>
-    </fieldset>
-    <fieldset>
-      <legend>AI companion</legend>
-      <p class="fine-print">Tap a word to see it in Hebrew, Greek, Latin and English, explained by your own AI using this site's guiding prompts. Without a key you can still open each study in Claude or ChatGPT.</p>
-      <label><input type="radio" name="aiProvider" value="gemini" data-ai-provider> Gemini (free key from Google AI Studio)</label>
-      <label><input type="radio" name="aiProvider" value="claude" data-ai-provider> Claude</label>
-      <label><input type="radio" name="aiProvider" value="openai" data-ai-provider> ChatGPT</label>
-      <label class="stack"><span id="aiKeyLabel">API key</span><input type="password" id="aiKey" autocomplete="off" spellcheck="false" placeholder="Paste your key"></label>
-      <label class="stack"><span>Model</span><input type="text" id="aiModel" autocomplete="off" spellcheck="false"></label>
-      <p class="fine-print">Your key is stored only in this browser and sent only to Google, Anthropic or OpenAI. Free Gemini key: aistudio.google.com/apikey (no card needed; Google may use free-tier requests to improve its products). Claude: console.anthropic.com. ChatGPT: platform.openai.com.</p>
+      <legend>Interlinear</legend>
+      <label><input type="checkbox" name="translit"> Show transliteration</label>
     </fieldset>
     <fieldset>
       <legend>Page</legend>
@@ -93,11 +83,10 @@
       <label><input type="checkbox" name="night"> Night reading</label>
     </fieldset>
   </form>
-  <p class="fine"><a href="#/about">About the texts and sources</a></p>
+  <p class="fine"><a href="#/about">About the texts, dictionaries and sources</a></p>
 </dialog>
 
 <script src="morph.js"></script>
-<script src="companion.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

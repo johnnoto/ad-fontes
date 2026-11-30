@@ -1,58 +1,31 @@
 # Ad Fontes
 
-A Bible reader built around the original languages. The Hebrew of the Old Testament and the Greek of the New Testament are the text. The Septuagint and English sit beneath them as support, and every original-language word opens a study panel with its parts, parsing and dictionary entry.
+A Bible reader built around the original languages. The Hebrew of the Old Testament and the Greek of the New are the text; the Septuagint, the Latin Vulgate and English stand beside them. Every original word is open to study: point at it to see its English, select it for its dictionaries and its concordance.
 
-## What's in it
+## Ways to read
 
-| Part | Primary text | Beneath it |
-|---|---|---|
-| Old Testament (39 books) | Hebrew: Westminster Leningrad Codex, with cantillation | Septuagint Greek (Swete), Latin Vulgate, English (JPS 1917, YLT or KJV), optional word-by-word glosses |
-| Deuterocanon (Tobit, Judith, Wisdom, Sirach, Baruch, 1–2 Maccabees) | Septuagint Greek (Swete) | Latin Vulgate, English (KJV Apocrypha or Douay-Rheims) |
-| New Testament (27 books) | Greek: Textus Receptus, Scrivener 1894 | Latin Vulgate, English (KJV or YLT), optional word-by-word glosses |
-
-## English translated live from the originals
-
-By default the English under each verse is not a published translation. The reader's own AI translates each chapter as it is opened, working word by word from the Hebrew (or Greek). It sees each word's gloss, Strong's number and parsing, with the Septuagint and Vulgate as witnesses, following the rules in `site/prompts/translate.md`. Each verse has a "How this was rendered" note naming the key word decisions. Finished chapters are kept in the browser, so a chapter is translated once (use "Translate again" to redo it). Without an AI key, the published English is shown, with buttons to translate the chapter in Claude or ChatGPT instead. You can switch to a published translation under Display → Where the English comes from.
-
-## The AI companion: a Rosetta Stone for every word
-
-Tap any Hebrew or Greek word and the companion lines it up in four languages (Hebrew, Greek, Latin and English) on one card, then explains it:
-- what the word means **in this verse**, with an English rendering fitted to the words around it,
-- what the Greek word meant from Homer to Irenaeus (about 800 BC – AD 200),
-- the Hebrew beneath it, and how the Hebrew and Greek color each other through the Septuagint,
-- the word St. Jerome chose in the Vulgate,
-- threads to related verses (each one a link), drawing on the path you've taken through the text,
-- and where to read next.
-
-Tap a verse number to study the whole verse. Ask follow-up questions in the panel.
-
-It runs on **the reader's own AI**:
-- **With an API key** (entered under Display → AI companion), answers stream into the page. The key stays in that browser and is sent only to that provider.
-  - **Gemini (free):** a key from aistudio.google.com/apikey needs no card. It is rate-limited, and Google may use free-tier requests to improve its products. This is the default.
-  - **Claude:** billed per use; Haiku 5.5 (`claude-haiku-5-5`) is the low-cost choice, Sonnet 5.5 the default.
-  - **ChatGPT:** billed per use.
-- **Without a key**, "Open in Claude" or "Open in ChatGPT" opens the reader's own chat with the full guided prompt filled in (and copied to the clipboard).
-
-### Editing the companion's instructions
-
-Everyone's AI gets the same guidance, and you set it. The prompts are plain text in `site/prompts/`:
-
-| File | Used for |
+| View | What you see |
 |---|---|
-| `guide.md` | The standing instructions: read as a Catholic with all Scripture true, the Greek from 800 BC to AD 200, the Hebrew beneath, the Latin, English in context, clearing away heresy, threads, supported reading, and the purpose behind it all |
-| `word.md` | The request for a single word, including the four-line Rosetta card format |
-| `verse.md` | The request for a whole verse |
-| `translate.md` | The rules for the live English translation of each chapter (keep its `@verse / EN: / WHY:` output format) |
+| **Polyglot** | Hebrew (or Greek), English, Septuagint and Vulgate side by side, verse by verse, as in the printed polyglot Bibles. On a phone the languages stack. |
+| **Reader** | The original at full size with the other languages beneath each verse. |
+| **Interlinear** | Each word with its English gloss (and optionally a transliteration) beneath it. |
 
-Edit them on GitHub and the live site uses the new wording after the next deploy. `{{placeholders}}` are filled in by the app; keep the four `HEB:/GRK:/LAT:/ENG:` lines in `word.md`, because the card is built from them.
+## Working with a word
 
-## Reading features
+- **Point** at a Hebrew or Greek word: its English words light up in the translation, and a bar at the bottom shows its form, transliteration, gloss, grammar and Strong's number. Pointing at an English word lights up the original word it translates.
+- **Select** a word to open the study panel:
+  - **Word**: its parts (prefixes, root, suffixes) with parsing, a brief definition, and how it is most often translated.
+  - **Dictionaries**: Brown-Driver-Briggs for Hebrew; Abbott-Smith and Liddell-Scott-Jones (classical Greek, from Homer onward) for Greek; Strong's with its King James renderings for both.
+  - **Concordance**: every occurrence with its English, how the Berean Standard Bible translates it (select a rendering to see just those verses), where it clusters by book, and for Greek words their appearances in the Septuagint.
+- Every occurrence of the selected word in the chapter is underlined. With a word open, the arrow keys move to the next or previous word.
 
-- Click any Hebrew or Greek word to see its morphemes (prefix, root, suffix), a plain-English parsing, its Strong's number and a lexicon entry.
-- Interlinear mode stacks an English gloss (and optionally a transliteration) under each word.
-- Hebrew pointing can be shown in full, as vowels only, or as consonants only.
-- The Septuagint is aligned to the Hebrew verse by verse. Differences in Psalm numbering, the order of Jeremiah and so on are matched using STEPBible's versification tables. Where a verse is numbered differently, the other number is shown.
-- Night reading, adjustable text size, remembered place, and arrow keys to change chapters.
+## Texts
+
+| Part | Primary text | Beside it |
+|---|---|---|
+| Old Testament (39 books) | Hebrew: Westminster Leningrad Codex, with cantillation | English (Berean Standard Bible or Young's Literal, both word-linked; JPS 1917; KJV), Septuagint (Swete), Vulgate |
+| Deuterocanon (Tobit, Judith, Wisdom, Sirach, Baruch, 1–2 Maccabees) | Septuagint Greek (Swete) | English (KJV Apocrypha or Douay-Rheims), Vulgate |
+| New Testament (27 books) | Greek: Textus Receptus, Scrivener 1894 | English (Young's Literal, word-linked and translated from the TR; KJV; BSB), Vulgate |
 
 ## How it works
 
@@ -60,7 +33,7 @@ The site is static HTML, CSS and JavaScript in `site/`, so it needs no server, f
 
 The Bible data is **not** stored in this repository. On every push to `main`, the GitHub Action in `.github/workflows/deploy.yml`:
 1. downloads the source texts (`build/fetch_sources.sh`),
-2. converts them into one small JSON file per chapter (`build/build_data.py`), and
+2. converts them into per-chapter JSON files, the English alignments, the concordance and the dictionaries (`build/build_data.py`, about a minute), and
 3. publishes `site/` to GitHub Pages.
 
 ## Working on it locally
@@ -73,9 +46,10 @@ cd site && python3 -m http.server 8000                      # open http://localh
 
 | File | What it does |
 |---|---|
-| `site/app.js` | Reader: routing (`#/Gen/1/5`), rendering, word study panel, settings |
-| `site/companion.js` | AI companion: prompts, streaming from Claude/OpenAI, Rosetta card, chat, reading path |
-| `site/prompts/*.md` | The companion's guiding prompts (edit these to change how the AI reads) |
+| `site/app.js` | Reader: routing (`#/Gen/1/5`), the three views, hover linking, word study panel, settings |
+| `build/align.py` | Maps Clear Bible's word alignments onto the words Ad Fontes displays |
+| `build/lexicons.py` | Builds the dictionaries (BDB, Strong's, Abbott-Smith, LSJ) |
+| `experimental/ai-companion/` | The earlier AI companion and its prompts, kept out of the site for now |
 | `site/morph.js` | Turns morphology codes (`HVqp3ms`, `V-AAI-3S`) into plain English |
 | `site/style.css` | All styling; the palette and fonts are defined at the top |
 | `build/books.py` | Book list: names, order, and the matching file in each source |
@@ -89,8 +63,17 @@ Chapter file format (`site/data/Gen/1.json`):
     "w": [["בְּ/רֵאשִׁ֖ית", "be./re.Shit", "in/ beginning", "H9003/{H7225G}", "HR/Ncfsa"], ...],
     //     word (/ = morpheme break), transliteration, gloss, Strong's ({root}), morphology, [punctuation, flags, lemma]
     "lxx": "ΕΝ ΑΡΧΗ ἐποίησεν ὁ θεὸς …", "lr": "…",   // Septuagint text and its own verse number, if different
-    "en": { "jps": "…", "kjv": "…", "ylt": "…" },
+    "la": "In principio creavit Deus cælum et terram.",
     "er": "4:1" } ] }                                // English verse number, if different from the Hebrew
+```
+
+Other data files:
+
+```
+en/<translation>/<Book>/<chapter>.json   English per verse: a string, or {"t": [tokens], "a": [linked word index or -1]}
+dict/H|G/NN.json                          dictionaries by Strong's number (bdb, as, lsj, st)
+conc/H|G/NN.json                          concordance by Strong's number: n, r (renderings), o (occurrences), lxx
+lex/H|G/NN.json                           STEPBible brief lexicon
 ```
 
 ## How the Greek New Testament text is built
@@ -102,10 +85,11 @@ STEPBible's amalgamated Greek NT tags every word with accents, an English gloss 
 
 ## Ideas for next steps
 
-- Save companion studies as personal notes attached to verses
-- Search by English, by Hebrew/Greek word, or by Strong's number ("show every occurrence of חֶסֶד")
-- Septuagint word-level tagging (a tagged LXX would make the Greek clickable too)
-- A Vulgate layer (Clementine Vulgate is public domain)
+- Latin word lookup (Lewis & Short) once a suitably licensed lemmatized Vulgate is available
+- Hebrew–Greek word links between the Masoretic text and the Septuagint
+- Personal notes attached to verses
+- Search by English, by Hebrew/Greek word, or by Strong's number
+- Septuagint word-level tagging (a tagged LXX would make the Septuagint clickable too)
 - Parallel NT quotations of the OT, linked to the LXX/MT verse they quote
 - Reading plans or a daily lectionary
 
@@ -115,6 +99,12 @@ STEPBible's amalgamated Greek NT tags every word with accents, an English gloss 
 - **Textus Receptus:** [Dr. Maurice A. Robinson](https://github.com/byztxt/greektext-textus-receptus), public domain
 - **Septuagint:** H. B. Swete (1887–1894), public domain, via [jtauber/lxx-swete](https://github.com/jtauber/lxx-swete)
 - **JPS 1917:** [Sefaria](https://www.sefaria.org) public export (public domain text); fallback from CrossWire via scrollmapper
+- **Word alignments (BSB and YLT to Hebrew and Greek):** [Clear Bible](https://github.com/Clear-Bible/Alignments), CC BY 4.0
+- **Berean Standard Bible:** public domain
+- **Brown-Driver-Briggs, Strong's Hebrew:** [Open Scriptures HebrewLexicon](https://github.com/openscriptures/HebrewLexicon), CC BY 4.0
+- **Strong's Greek:** [Open Scriptures](https://github.com/openscriptures/strongs), public domain
+- **Abbott-Smith:** [translatable-exegetical-tools](https://github.com/translatable-exegetical-tools/Abbott-Smith), CC BY-SA 4.0
+- **Liddell-Scott-Jones:** [Perseus Digital Library](https://github.com/PerseusDL/lexica), CC BY-SA 4.0
 - **Clementine Vulgate, KJV, KJV Apocrypha, YLT, Douay-Rheims:** public domain, via [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases)
 - **Fonts:** Noto Serif Hebrew, GFS Didot, Alegreya (SIL Open Font License, via Google Fonts)
 
