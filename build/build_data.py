@@ -652,6 +652,7 @@ def main():
     kjva = load_csv_bible(os.path.join(edir, "KJVA.csv"))
     drc = load_csv_bible(os.path.join(edir, "DRC.csv"))
     vul = load_csv_bible(os.path.join(edir, "VulgClementine.csv"))
+    cpdv = load_csv_bible(os.path.join(edir, "CPDV.csv"))
     jps = load_sefaria_jps(src)
     jps_source = "sefaria"
     if len(jps) < 20000:
@@ -715,6 +716,9 @@ def main():
                     lcands.append(tuple(map(int, lxxref.split(":"))))
                 lcands += [r for r in engrefs if r[1] > 0] + [(hc, hv)]
                 la = next((vul[(engname, c, v)] for (c, v) in lcands if (engname, c, v) in vul), None)
+                cp = next((cpdv[(engname, c, v)] for (c, v) in lcands if (engname, c, v) in cpdv), None)
+                if cp:
+                    english["cpdv"][key] = cp
                 if key in aligned.get("bsb_ot", {}):
                     english["bsb"][key] = aligned["bsb_ot"][key]
                 if key in aligned.get("ylt_ot", {}):
@@ -747,7 +751,7 @@ def main():
         elif section == "dc":
             for (_, c, v) in sorted(k for k in swete if k[0] == stem):
                 key = (code, c, v)
-                for tag, bible in (("kjv", kjva), ("drc", drc)):
+                for tag, bible in (("kjv", kjva), ("drc", drc), ("cpdv", cpdv)):
                     if bible.get((engname, c, v)):
                         english[tag][key] = bible[(engname, c, v)]
                 rec = {"v": v, "lxx": swete[(stem, c, v)]}
@@ -762,7 +766,7 @@ def main():
                 for tag in ("ylt", "bsb"):
                     if key in aligned.get(tag + "_nt", {}):
                         english[tag][key] = aligned[tag + "_nt"][key]
-                for tag, bible in (("kjv", kjv), ("ylt", ylt)):
+                for tag, bible in (("kjv", kjv), ("ylt", ylt), ("cpdv", cpdv)):
                     if key not in english[tag] and bible.get((engname, c, v)):
                         english[tag][key] = bible[(engname, c, v)]
                 rec = {"v": v, "w": [compact_word(w) for w in tagnt[key]]}
@@ -828,6 +832,73 @@ def main():
         return out
     equivalents = {k: eq_display(v) for k, v in equivalents.items()}
 
+    # ---- every other English translation linked to the original by statistical alignment
+    ot_words = {k: v["w"] for k, v in tahot.items()}
+    dc_text = {k: lxx_text for k, lxx_text, _ in dc_items}
+    gl = xalign.GreekLexicon(tagnt, lemmas)
+
+    def gkey_dc(t):
+        st = gl.strong(t)
+        if st:
+            return st
+        b = xalign.gnorm_bare(t)
+        return ("g:" + b[:6]) if b else None
+    src_cache = {}
+
+    def src_for(key):
+        if key not in src_cache:
+            sec = sec_of.get(key[0])
+            if sec == "ot" and key in ot_words:
+                src_cache[key] = xalign.source_units("ot", ot_words[key])
+            elif sec == "nt" and key in tagnt:
+                src_cache[key] = xalign.source_units("nt", tagnt[key])
+            elif sec == "dc" and key in dc_text:
+                src_cache[key] = xalign.source_units("dc", dc_text[key].split(), gkey_dc)
+            else:
+                src_cache[key] = ([], [])
+        return src_cache[key]
+    sec_of = {b[0]: b[3] for b in BOOKS}
+    for tr in sorted(english):
+        plain = {k: v for k, v in english[tr].items() if isinstance(v, str)}
+        for sec in ("ot", "nt", "dc"):
+            items = []
+            for k, text in plain.items():
+                if sec_of.get(k[0]) != sec:
+                    continue
+                st, ow = src_for(k)
+                items.append((k, st, ow, text))
+            if items:
+                english[tr].update(xalign.align_english(items, f"{tr.upper()} {sec.upper()} (statistical)"))
+
+    # third field: 2 = linked by hand-made alignment, 1 = linked by statistical alignment
+    index["translations"] = {
+        "ot": [["bsb", "Berean Standard Bible", 2], ["cpdv", "Catholic Public Domain Version", 1], ["jps", "JPS 1917", 1],
+               ["ylt", "Young’s Literal", 2], ["kjv", "King James", 1]],
+        "nt": [["bsb", "Berean Standard Bible", 2], ["cpdv", "Catholic Public Domain Version", 1], ["ylt", "Young’s Literal (from the TR)", 2],
+               ["kjv", "King James (from the TR)", 1]],
+        "dc": [["kjv", "KJV Apocrypha (from the Greek)", 1], ["cpdv", "Catholic Public Domain Version (from the Latin)", 1],
+               ["drc", "Douay-Rheims (from the Latin)", 1]],
+    }
+    # A licensed translation (e.g. the NRSVCE) can be added privately: put <id>.csv (Book,Chapter,Verse,Text with
+    # the KJV book names) in <src>/licensed/ and it is aligned and listed first. Never commit licensed text.
+    lic_dir = os.path.join(src, "licensed")
+    if os.path.isdir(lic_dir):
+        for fp in sorted(glob.glob(os.path.join(lic_dir, "*.csv"))):
+            tid = os.path.splitext(os.path.basename(fp))[0].lower()
+            bible = load_csv_bible(fp)
+            for code, name, orig, section, stem, engname, sefname in BOOKS:
+                for key in [k for k in (list(tahot) if section == "ot" else list(tagnt) if section == "nt" else list(dc_text)) if k[0] == code]:
+                    refs = [r for r in tahot[key]["eng"] if r[1] > 0] if section == "ot" else [(key[1], key[2])]
+                    parts = [bible.get((engname, c, v)) for (c, v) in refs]
+                    t = " ".join(p for p in parts if p)
+                    if t:
+                        english[tid][key] = t
+            for sec in ("ot", "nt", "dc"):
+                items = [(k, *src_for(k), t) for k, t in english[tid].items() if sec_of.get(k[0]) == sec and isinstance(t, str)]
+                if items:
+                    english[tid].update(xalign.align_english(items, f"{tid.upper()} {sec.upper()} (licensed, statistical)"))
+                    index["translations"][sec].insert(0, [tid, tid.upper(), 1])
+
     # ---- English translations, one file per chapter
     for tr, verses in english.items():
         by_ch = defaultdict(dict)
@@ -836,11 +907,6 @@ def main():
         for (code, c), d in by_ch.items():
             write_json(os.path.join(out, "en", tr, code, f"{c}.json"), d)
         log(f"English {tr}: {len(verses)} verses")
-    index["translations"] = {
-        "ot": [["bsb", "Berean Standard Bible", 1], ["ylt", "Young’s Literal", 1], ["jps", "JPS 1917", 0], ["kjv", "King James", 0]],
-        "nt": [["bsb", "Berean Standard Bible", 1], ["ylt", "Young’s Literal (from the TR)", 1], ["kjv", "King James (from the TR)", 0]],
-        "dc": [["kjv", "KJV Apocrypha (from the Greek)", 0], ["drc", "Douay-Rheims (from the Latin)", 0]],
-    }
 
     # ---- concordance: every occurrence of each word, with how the BSB renders it
     conc = defaultdict(lambda: {"o": [], "r": defaultdict(int)})

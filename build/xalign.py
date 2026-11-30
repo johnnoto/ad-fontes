@@ -282,3 +282,65 @@ def align_versions(ot_items, nt_items, dc_items, tagnt, lemmas):
     log(f"Vulgate tokens linked: {sum(1 for t in la if t[1] != -1) / max(1, len(la)):.1%}")
     reps = {k: c.most_common(1)[0][0] for k, c in rep.items()}
     return dict(per_verse), equivalents, reps
+
+
+# ------------------------------------------------------------------ any English translation -> the original
+def source_units(kind, words, gkey=None):
+    """Alignment tokens for a verse of the original. Returns (tokens, owner word index)."""
+    toks, owner = [], []
+    if kind == "ot":
+        for wi, w in enumerate(words):
+            for s in (w.get("s") or "").split("/"):
+                m = re.search(r"H(\d+)", s)
+                if m:
+                    toks.append("H%04d" % int(m.group(1)))
+                    owner.append(wi)
+    elif kind == "nt":
+        for wi, w in enumerate(words):
+            m = re.search(r"G(\d+)", w.get("s") or "")
+            toks.append("G%04d" % int(m.group(1)) if m else "g:" + gnorm_bare(w["h"])[:6])
+            owner.append(wi)
+    else:  # dc: the Septuagint text itself
+        for wi, t in enumerate(words):
+            k = gkey(t) if gkey else gnorm_bare(t)[:6]
+            if k:
+                toks.append(k)
+                owner.append(wi)
+    return toks, owner
+
+
+ENG_STOP_SPACE_BEFORE = set(".,;:!?)]’”»…")
+
+
+def align_english(items, label):
+    """items: list of (key, src_tokens, src_owner, english_text).
+    Returns {key: {"t": [tokens with trailing spaces], "a": [-1 | int | [ints]]}}."""
+    jobs = []
+    for key, stoks, owner, text in items:
+        disp = text.split()
+        tt, ti = [], []
+        for j, t in enumerate(disp):
+            k = re.sub(r"[^a-z']", "", t.lower().replace("’", "'"))
+            if k:
+                tt.append(k)
+                ti.append(j)
+        if stoks and tt:
+            jobs.append((key, stoks, owner, disp, tt, ti))
+    if not jobs:
+        return {}
+    links = run_eflomal([j[1] for j in jobs], [j[4] for j in jobs])
+    out = {}
+    linked = total = 0
+    for (key, stoks, owner, disp, tt, ti), L in zip(jobs, links):
+        per = defaultdict(set)
+        for (i, j) in L:
+            per[ti[j]].add(owner[i])
+        a = []
+        for jj in range(len(disp)):
+            ws = sorted(per.get(jj, ()))
+            a.append(-1 if not ws else ws[0] if len(ws) == 1 else ws)
+        total += len(ti)
+        linked += sum(1 for jj in ti if per.get(jj))
+        out[key] = {"t": [d + (" " if n + 1 < len(disp) else "") for n, d in enumerate(disp)], "a": a}
+    log(f"{label}: {len(out)} verses, {linked / max(1, total):.1%} of English words linked")
+    return out

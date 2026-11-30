@@ -19,11 +19,15 @@
     set(k, v) { try { localStorage.setItem("adfontes:" + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
   };
   const saved = store.get("settings2", {});
+  // v3: every English translation is linked; reset older saved translation choices to the new defaults once
+  if (saved.trv !== 3) delete saved.tr;
   const settings = Object.assign({}, DEFAULTS, saved, {
     tr: Object.assign({}, DEFAULTS.tr, saved.tr || {}),
     lenses: Object.assign({}, DEFAULTS.lenses, saved.lenses || {}),
+    trv: 3,
   });
   const saveSettings = () => store.set("settings2", settings);
+  if (!store.get("settings2", {}).trv) saveSettings();
 
   // ------------------------------------------------------------------ state
   let index = null;
@@ -221,7 +225,8 @@
     ["off", "None", "No colors."]];
 
   function lensBarHTML(section) {
-    const list = lensesFor(section);
+    // "Supplied words" needs a hand-made alignment; statistical links can't tell supplied words from missed ones
+    const list = lensesFor(section).filter(([k]) => k !== "sup" || trInfo(section)[2] === 2);
     if (section === "dc") return `<div class="lensbar"><div class="lens-row"><span class="lens-label">Colors</span>${COLOR_MODES.filter(([k]) => k !== "roots").map(([k, label, help]) =>
       `<button class="lens" data-color="${k}" aria-pressed="${settings.color === k}" title="${esc(help)}">${label}</button>`).join("")}</div></div>`;
     const lang = section === "ot" ? "Hebrew" : "Greek";
@@ -296,6 +301,8 @@
     const e = english[vnum];
     if (!e) return "";
     if (typeof e === "string") return esc(e);
+    // hand-aligned translations mark unlinked words as supplied; statistical ones only leave them unlinked
+    const handLinked = trInfo(sectionOf(current.book))[2] === 2;
     const verse = chapter.verses.find((x) => x.v === +vnum);
     // Original order: each original word followed by the English that translates it
     if (settings.lenses.order && verse && verse.w) {
@@ -317,7 +324,7 @@
       const sp = /\s$/.test(tok) ? " " : "";
       const word = tok.replace(/\s+$/, "");
       const links = a === -1 || a == null ? "" : Array.isArray(a) ? a.join(" ") : String(a);
-      if (!links) return /[A-Za-z]/.test(word) ? `<span class="sup" title="Supplied in English; no word in the original">${esc(word)}</span>${sp}` : `${esc(word)}${sp}`;
+      if (!links) return /[A-Za-z]/.test(word) && handLinked ? `<span class="sup" title="Supplied in English; no word in the original">${esc(word)}</span>${sp}` : `${esc(word)}${sp}`;
       const { cls, tip } = tokenNotes(vnum, a, word);
       return `<span class="tok ${cls}" data-a="${links}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(word)}</span>${sp}`;
     }).join("");
@@ -821,7 +828,7 @@
     $("#trChoices").innerHTML = ["ot", "nt", "dc"].map((sec) => {
       const label = { ot: "Old Testament", nt: "New Testament", dc: "Deuterocanon" }[sec];
       return `<div class="tr-group"><span class="tr-sec">${label}</span>${trList(sec).map(([id, name, linked]) =>
-        `<label><input type="radio" name="tr_${sec}" value="${id}"${settings.tr[sec] === id ? " checked" : ""}> ${esc(name)}${linked ? ' <span class="linked">linked</span>' : ""}</label>`).join("")}</div>`;
+        `<label><input type="radio" name="tr_${sec}" value="${id}"${settings.tr[sec] === id ? " checked" : ""}> ${esc(name)}${linked === 2 ? ' <span class="linked">linked by hand</span>' : linked ? ' <span class="linked">linked</span>' : ""}</label>`).join("")}</div>`;
     }).join("");
     for (const el of f.elements) {
       if (!el.name || el.name.startsWith("tr_")) continue;
@@ -854,7 +861,7 @@
       <h1>Ad Fontes</h1>
       <p>A Bible read in the languages it was written in, with the Greek, Latin and English beside it. Point at any Hebrew or Greek word to see what it means and which English words translate it. Select it to open its dictionaries and every place it occurs.</p>
       <h2>Colors across four languages</h2>
-      <p>Each Hebrew or Greek word has its own color, and the English, Septuagint and Latin words that translate it share that color. The English is linked by hand-made alignments (Clear Bible); the Septuagint and Vulgate are linked by statistical word alignment learned from the whole Bible, so a few of their links will be wrong. Select any word to see its four witnesses side by side, a combined sense gathered from all four, and each language’s dictionary.</p>
+      <p>Each Hebrew or Greek word has its own color, and the English, Septuagint and Latin words that translate it share that color. Every English translation is linked to the original: the Berean Standard Bible and Young’s Literal through hand-made alignments (Clear Bible), and the Catholic Public Domain Version, King James, JPS 1917 and Douay-Rheims through statistical word alignment learned from the whole Bible, as are the Septuagint and Vulgate. Statistical links are right most of the time, not always. Select any word to see its four witnesses side by side, a combined sense gathered from all four, and each language’s dictionary.</p>
       <h2>English that shows the original</h2>
       <p>Above each chapter, lenses mark in the English what the Hebrew and Greek say and plain English hides: the original word order, words the translators supplied, roots repeated through the chapter, plural “you”, the kind of action a Greek verb describes, and commands. They are computed from the grammar of every word and from the word-by-word alignment of the English.</p>
       <h2>Ways to read</h2>
@@ -874,7 +881,7 @@
         <dt>Latin</dt>
         <dd>Clementine Vulgate (1592), public domain, aligned the same way.</dd>
         <dt>English</dt>
-        <dd>Berean Standard Bible (public domain) and Young’s Literal Translation, linked word by word to the original through Clear Bible’s manual alignments (CC BY 4.0). Also the King James Version with Apocrypha, JPS 1917 (from Sefaria) and Douay-Rheims.</dd>
+        <dd>Berean Standard Bible (public domain) and Young’s Literal Translation, linked word by word through Clear Bible’s manual alignments (CC BY 4.0). Catholic Public Domain Version (Ronald L. Conte Jr., public domain, translated from the Vulgate), King James Version with Apocrypha, JPS 1917 (from Sefaria) and Douay-Rheims, linked by statistical alignment. The NRSVCE and ESV are copyrighted and can only be added here under a license from their publishers.</dd>
       </dl>
       <h2>Dictionaries and concordance</h2>
       <dl>

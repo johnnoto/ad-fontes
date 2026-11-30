@@ -30,9 +30,9 @@ clone https://github.com/jtauber/lxx-swete.git lxx-swete
 
 echo "English (KJV, KJV Apocrypha, YLT, Douay-Rheims, Clementine Vulgate, JPS 1917 fallback)"
 clone https://github.com/scrollmapper/bible_databases.git bible_databases \
-  /formats/csv/KJV.csv /formats/csv/KJVA.csv /formats/csv/YLT.csv /formats/csv/DRC.csv /formats/csv/JPS.csv /formats/csv/VulgClementine.csv
+  /formats/csv/KJV.csv /formats/csv/KJVA.csv /formats/csv/YLT.csv /formats/csv/DRC.csv /formats/csv/JPS.csv /formats/csv/VulgClementine.csv /formats/csv/CPDV.csv
 mkdir -p english
-cp bible_databases/formats/csv/{KJV,KJVA,YLT,DRC,JPS,VulgClementine}.csv english/
+cp bible_databases/formats/csv/{KJV,KJVA,YLT,DRC,JPS,VulgClementine,CPDV}.csv english/
 
 echo "Word alignments: English linked to Hebrew and Greek (Clear Bible, CC BY 4.0)"
 clone https://github.com/Clear-Bible/Alignments.git alignments \
