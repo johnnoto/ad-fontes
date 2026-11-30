@@ -20,7 +20,7 @@ Translate the chapters in your assignment, one chapter at a time:
 3. Write the chapter to `translation/adf/<Book>/<chapter>.adf` (create the folder if needed), in the format in PRINCIPLES.md:
    - One line per verse: the verse number, a space, the English.
    - Link every English word that translates an original word: `word{3}`, `[a phrase]{3}`, or `{3,4}` for several. Punctuation can sit before or after: `“[Let there be]{2}`, `light{3},”`.
-   - Leave words unlinked only when nothing in the original stands behind them (English articles, “was,” “is,” words the sense requires).
+   - Leave words unlinked only when nothing in the original stands behind them (English articles, “was,” “is,” words the sense requires). Write unlinked words plainly, never in square brackets: brackets are only for linked phrases.
    - Every original word should be linked to some English, except the Hebrew object marker (את) and Greek articles English does not need. A Hebrew word with a prefix (“and,” “in,” “the”) links all of those English words to the one index.
    - Verse numbers are those printed by show_chapter. Do not skip, merge or renumber verses. If a verse has no words in the original, leave it out.
 4. Check the chapter: `python3 build/adf.py --check <Book> <chapter> <chapter>`. Fix everything it reports, then run it again until it prints “OK”.
@@ -30,6 +30,8 @@ When your whole assignment is done, run `python3 build/adf.py --check <Book> <fi
 - the chapters you finished,
 - any chapter you could not finish, and why,
 - up to five translation decisions a reviewer should look at.
+
+Before you start, look at the chapters other translators have already written for your book and the neighboring books (`ls translation/adf/<Book>`), and match their renderings of recurring words, names and formulas. Cite verses by the Hebrew numbering this site uses, adding the English number in parentheses where they differ (for example, “Isaiah 9:5 (9:6 in many English Bibles)”).
 
 ## Notes
 

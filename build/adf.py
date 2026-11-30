@@ -11,28 +11,30 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 TID, NAME = "adf", "Ad Fontes Translation"
 VERSE = re.compile(r"^(\d+)\s+(.*)$")
-TOKEN = re.compile(r"([^\s\[]*)\[([^\]]+)\]\{([\d,\s]+)\}(\S*)|(\S+?)\{([\d,\s]+)\}(\S*)|(\S+)")
+TOKEN = re.compile(r"([^\s\[]*)\[([^\]]+)\]\{([\d,\s]+)\}([^\w\s\[{]*)|([^\s{]+?)\{([\d,\s]+)\}([^\w\s\[{]*)|([^\s{]+?)(?=\s|$|[^\s{]+?\{)|(\S+)")
 
 
 def parse_line(text):
     """Returns tokens (with trailing spaces) and links (-1, int or [ints])."""
     t, a = [], []
-
-    def add(words, links):
-        for w in words:
-            t.append(w + " ")
-            a.append(links)
     for m in TOKEN.finditer(text):
+        glued = m.end() < len(text) and not text[m.end()].isspace()
         if m.group(2) is not None:
             words = m.group(2).split()
             words[0] = m.group(1) + words[0]
             words[-1] += m.group(4)
-            add(words, _links(m.group(3)))
+            links = _links(m.group(3))
         elif m.group(5) is not None:
-            add([m.group(5) + m.group(7)], _links(m.group(6)))
+            words, links = [m.group(5) + m.group(7)], _links(m.group(6))
         else:
             # bracketed words without a link are supplied words: drop the brackets
-            add([m.group(8).replace("[", "").replace("]", "")], -1)
+            w = (m.group(8) or m.group(9)).replace("[", "").replace("]", "")
+            if not w:
+                continue
+            words, links = [w], -1
+        for k, w in enumerate(words):
+            t.append(w + ("" if glued and k == len(words) - 1 else " "))
+            a.append(links)
     if t:
         t[-1] = t[-1].rstrip()
     return t, a
