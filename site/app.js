@@ -10,6 +10,7 @@
   const DEFAULTS = {
     view: "polyglot", marks: "full", translit: false, lxx: true, latin: true, english: true,
     tr: { ot: "bsb", nt: "ylt", dc: "kjv" }, size: 1,
+    lenses: { order: false, sup: true, roots: true, you: true, aspect: true, cmd: true },
     night: window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches,
   };
   const store = {
@@ -17,7 +18,10 @@
     set(k, v) { try { localStorage.setItem("adfontes:" + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
   };
   const saved = store.get("settings2", {});
-  const settings = Object.assign({}, DEFAULTS, saved, { tr: Object.assign({}, DEFAULTS.tr, saved.tr || {}) });
+  const settings = Object.assign({}, DEFAULTS, saved, {
+    tr: Object.assign({}, DEFAULTS.tr, saved.tr || {}),
+    lenses: Object.assign({}, DEFAULTS.lenses, saved.lenses || {}),
+  });
   const saveSettings = () => store.set("settings2", settings);
 
   // ------------------------------------------------------------------ state
@@ -28,6 +32,7 @@
   let keepStudy = false;
   let selected = null;      // { v, i } of the word in study
   let studyCtx = null;
+  let notes = { info: {}, threads: [] };   // per-word grammar notes for the English lenses
   const cache = new Map();
 
   // ------------------------------------------------------------------ helpers
@@ -124,6 +129,103 @@
     return list.find((t) => t[0] === settings.tr[section]) || list[0] || ["", "", 0];
   }
 
+  // ------------------------------------------------------------------ English lenses
+  // What English hides: computed from each word's grammar and from the word alignments.
+  const LENSES = [
+    ["order", "Original order", "English rearranged to follow the {lang} word by word."],
+    ["sup", "Supplied words", "Faded words have no {lang} word behind them; the translators added them for English."],
+    ["roots", "Repeated roots", "Words from the same {lang} root share a color, showing repetition the translation can hide."],
+    ["you", "Plural “you”", "Marked where the {lang} speaks to more than one person; English “you” cannot tell."],
+    ["aspect", "Verb action", "Dotted: ongoing action (present, imperfect). Double: completed, with lasting effect (perfect)."],
+    ["cmd", "Commands", "Bold: commands and wishes (imperatives; in Hebrew also “let…” forms)."],
+  ];
+  const lensesFor = (section) => LENSES.filter(([k]) => section !== "dc" && !(k === "aspect" && section === "ot"));
+  const YOU = /^(you|your|yours|yourself|yourselves|ye|thee|thou|thy|thine)$/i;
+  // small English words that come along with a prefixed or inflected word but are not the root itself
+  const FUNCTION_WORD = /^(the|a|an|of|and|in|into|to|for|from|with|by|on|upon|at|as|like|that|this|now|then|so|but|or|nor|let|there|his|her|its|their|your|my|our|thy|thine|he|she|it|they|we|i|me|him|them|us|who|which|o)$/i;
+  const THREAD_MAX = 8;
+
+  function wordNote(w, section) {
+    const m = w[4] || "";
+    const n = {};
+    if (section === "ot") {
+      const segs = m.replace(/^[HA]/, "").split("/");
+      const strongs = (w[3] || "").split("/");
+      let ri = strongs.findIndex((x) => x.includes("{"));
+      if (ri < 0) ri = strongs.findIndex((x) => /^H\d/.test(x) && !/^H9\d{3}/.test(x));
+      const pos = ((segs[ri] || segs[0] || "")[0]) || "";
+      n.content = "NVA".includes(pos) && pos !== "";
+      if (/2[mfbc]p/.test(m)) n.ypl = 1;
+      if (/(^|\/)V[a-zA-Z][vjh]/.test(m.replace(/^[HA]/, ""))) n.cmd = 1;
+      if (/^H306[89]/.test(dStrong(w, "ot"))) n.divine = 1;
+    } else {
+      const parts = m.split("-");
+      n.content = ["N", "V", "A"].includes(parts[0]) && m !== "N-PRI" || parts[0] === "N";
+      if (/-2P$|^P-2.P|^S-2P|^F-2.P/.test(m)) n.ypl = 1;
+      if (parts[0] === "V" && parts[1]) {
+        const t = parts[1].replace(/^\d/, "");
+        if ("PI".includes(t[0])) n.asp = "on";
+        else if ("RL".includes(t[0])) n.asp = "pf";
+        if (t[2] === "M") n.cmd = 1;
+      }
+    }
+    return n;
+  }
+
+  function annotate(section) {
+    const info = {};
+    const counts = new Map(), first = new Map(), sample = new Map();
+    for (const v of chapter.verses) {
+      (v.w || []).forEach((w, i) => {
+        const n = wordNote(w, section);
+        n.root = rootStrong(w, section);
+        info[v.v + ":" + i] = n;
+        if (n.content && n.root && !/^(H3605|G3956|G3588)$/.test(n.root)) {
+          counts.set(n.root, (counts.get(n.root) || 0) + 1);
+          if (!first.has(n.root)) { first.set(n.root, first.size); sample.set(n.root, { w, v: v.v, i }); }
+        }
+      });
+    }
+    const repeated = [...counts.entries()].filter(([, c]) => c > 1)
+      .sort((a, b) => b[1] - a[1] || first.get(a[0]) - first.get(b[0])).slice(0, THREAD_MAX)
+      .sort((a, b) => first.get(a[0]) - first.get(b[0]));
+    const threads = repeated.map(([root, count], k) => {
+      const { w } = sample.get(root);
+      let form = cleanForm(w, section === "ot"), eng = glossOf(w);
+      if (section === "ot") {   // show the root morpheme and its own gloss, without prefixes or suffixes
+        const strongs = (w[3] || "").split("/");
+        let ri = strongs.findIndex((x) => x.includes("{"));
+        if (ri < 0) ri = 0;
+        form = hebMarks((w[0].split("/")[ri] || w[0]).replace(/[\u0591-\u05AF\u05BD]/g, ""));
+        eng = ((w[2] || "").split("/")[ri] || eng).replace(/[<>\[\]]/g, "").trim();
+      }
+      return { root, count, k, form, eng: eng.replace(/[,.;:]+$/, "") };
+    });
+    const byRoot = new Map(threads.map((t) => [t.root, t.k]));
+    for (const n of Object.values(info)) if (byRoot.has(n.root)) n.th = byRoot.get(n.root);
+    return { info, threads };
+  }
+
+  function lensClasses() {
+    return Object.entries(settings.lenses).filter(([, on]) => on).map(([k]) => "lens-" + k).join(" ");
+  }
+
+  function lensBarHTML(section) {
+    const list = lensesFor(section);
+    if (!list.length || !settings.english) return "";
+    const lang = section === "ot" ? "Hebrew" : "Greek";
+    const chips = list.map(([k, label, help]) =>
+      `<button class="lens" data-lens="${k}" aria-pressed="${!!settings.lenses[k]}" title="${esc(help.replace("{lang}", lang))}">${label}</button>`).join("");
+    const legend = list.filter(([k]) => settings.lenses[k]).map(([k, label, help]) =>
+      `<li><span class="lg-key lg-${k}">${{ order: "1 2 3", sup: "is", roots: "", you: "you", aspect: "", cmd: "Go" }[k]}</span>${esc(help.replace("{lang}", lang))}</li>`).join("");
+    const threads = settings.lenses.roots && notes.threads.length
+      ? `<div class="threads"><span class="th-label">Repeated in this chapter</span>${notes.threads.map((t) =>
+          `<button class="thread th${t.k}" data-thread="${t.k}" title="Show only this word"><span class="${section === "ot" ? "heb" : "grk"}">${esc(t.form)}</span> ${esc(t.eng)} <span class="th-n">${t.count}</span></button>`).join("")}</div>`
+      : "";
+    return `<div class="lensbar"><div class="lens-row"><span class="lens-label">English lenses</span>${chips}</div>
+      ${legend ? `<ul class="legend">${legend}</ul>` : ""}${threads}</div>`;
+  }
+
   // ------------------------------------------------------------------ rendering: words
   function hebWordHTML(w, i) {
     let display = hebMarks((w[0] || "").replace(/\//g, ""));
@@ -138,10 +240,15 @@
       if (m && m[2]) mark = `<span class="pm" title="${m[2] === "פ" ? "Open paragraph (petuchah)" : "Closed paragraph (setumah)"}">${m[2]}</span>`;
     }
     const q = (w[6] || "").includes("q");
-    return `<button class="w${q ? " qere" : ""}" data-i="${i}" data-s="${rootStrong(w, "ot")}">${esc(display)}${glossHTML(w)}</button>${mark}${after}`;
+    return `<button class="w${q ? " qere" : ""}${wordCls(i)}" data-i="${i}" data-s="${rootStrong(w, "ot")}">${esc(display)}${glossHTML(w)}</button>${mark}${after}`;
   }
   function grkWordHTML(w, i) {
-    return `<button class="w" data-i="${i}" data-s="${rootStrong(w, "nt")}">${esc(w[0])}${glossHTML(w)}</button> `;
+    return `<button class="w${wordCls(i)}" data-i="${i}" data-s="${rootStrong(w, "nt")}">${esc(w[0])}${glossHTML(w)}</button> `;
+  }
+  let renderingVerse = 0;
+  function wordCls(i) {
+    const n = notes.info[renderingVerse + ":" + i];
+    return n && n.th != null ? ` th${n.th}` : "";
   }
   function glossHTML(w) {
     if (settings.view !== "interlinear") return "";
@@ -151,16 +258,52 @@
     return s;
   }
 
+  function tokenNotes(vnum, a, word) {
+    const idx = a === -1 || a == null ? [] : Array.isArray(a) ? a : [a];
+    const cls = [], tips = [];
+    let th = null;
+    for (const i of idx) {
+      const n = notes.info[vnum + ":" + i];
+      if (!n) continue;
+      if (n.th != null && th == null) th = n.th;
+      if (n.ypl && YOU.test(word)) { cls.push("ypl"); tips.push("“you” is plural in the original"); }
+      if (n.asp === "on") { cls.push("asp-on"); tips.push("ongoing action"); }
+      if (n.asp === "pf") { cls.push("asp-pf"); tips.push("completed, with lasting effect"); }
+      if (n.cmd) { cls.push("cmd"); tips.push("a command or wish"); }
+      if (n.divine && /^(LORD|GOD|Jehovah|Yahweh)$/i.test(word)) { cls.push("divine"); tips.push("the divine name, יהוה"); }
+    }
+    if (th != null && !FUNCTION_WORD.test(word.replace(/[^\w’'-]/g, ""))) cls.push("th" + th);
+    return { cls: [...new Set(cls)].join(" "), tip: [...new Set(tips)].join("; ") };
+  }
+
   function englishHTML(vnum) {
     const e = english[vnum];
     if (!e) return "";
     if (typeof e === "string") return esc(e);
+    const verse = chapter.verses.find((x) => x.v === +vnum);
+    // Original order: each original word followed by the English that translates it
+    if (settings.lenses.order && verse && verse.w) {
+      const per = verse.w.map(() => []);
+      e.t.forEach((tok, k) => {
+        const a = e.a[k];
+        for (const i of (a === -1 || a == null ? [] : Array.isArray(a) ? a : [a])) if (per[i]) per[i].push(k);
+      });
+      return `<span class="mirror">${verse.w.map((w, i) => {
+        if (!per[i].length) return `<span class="tok unit gloss-only" data-a="${i}" title="Not translated by a separate English word">${esc(glossOf(w) || "·")}</span>`;
+        const ks = per[i].filter((k, j, arr) => arr.indexOf(k) === j);
+        const text = ks.map((k) => e.t[k].trim().replace(/^[“‘"(]+|[,.;:!?”’")]+$/g, "")).filter(Boolean).join(" ");
+        const { cls, tip } = tokenNotes(vnum, i, text.split(" ").find((x) => YOU.test(x)) || text);
+        return `<span class="tok unit ${cls}" data-a="${i}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(text)}</span>`;
+      }).join(" ")}</span>`;
+    }
     return e.t.map((tok, k) => {
       const a = e.a[k];
-      const links = a === -1 || a == null ? "" : Array.isArray(a) ? a.join(" ") : String(a);
       const sp = /\s$/.test(tok) ? " " : "";
       const word = tok.replace(/\s+$/, "");
-      return links ? `<span class="tok" data-a="${links}">${esc(word)}</span>${sp}` : `${esc(word)}${sp}`;
+      const links = a === -1 || a == null ? "" : Array.isArray(a) ? a.join(" ") : String(a);
+      if (!links) return /[A-Za-z]/.test(word) ? `<span class="sup" title="Supplied in English; no word in the original">${esc(word)}</span>${sp}` : `${esc(word)}${sp}`;
+      const { cls, tip } = tokenNotes(vnum, a, word);
+      return `<span class="tok ${cls}" data-a="${links}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(word)}</span>${sp}`;
     }).join("");
   }
 
@@ -170,6 +313,7 @@
   }
 
   function originalHTML(v, section) {
+    renderingVerse = v.v;
     if (section === "dc") return `<p class="orig grk" lang="grc">${vnumHTML(v)}${esc(v.lxx)}</p>`;
     const heb = section === "ot";
     const words = (v.w || []).map((w, i) => (heb ? hebWordHTML(w, i) : grkWordHTML(w, i))).join("");
@@ -179,7 +323,7 @@
   // columns shown in polyglot, in order
   function columns(section) {
     const cols = [["orig", section === "ot" ? "Hebrew" : section === "nt" ? "Greek" : "Greek (Septuagint)"]];
-    if (settings.english) cols.push(["eng", `English (${trInfo(section)[1]})`]);
+    if (settings.english) cols.push(["eng", `English (${trInfo(section)[1]})${settings.lenses.order && section !== "dc" && trInfo(section)[2] ? ", in the original’s order" : ""}`]);
     if (section === "ot" && settings.lxx) cols.push(["lxx", "Greek (Septuagint)"]);
     if (settings.latin) cols.push(["lat", "Latin (Vulgate)"]);
     return cols;
@@ -222,17 +366,18 @@
       el.innerHTML = `<p class="error">This chapter could not be loaded. Check your connection, then reload the page.</p>`;
       return;
     }
+    notes = section === "dc" ? { info: {}, threads: [] } : annotate(section);
     const headLang = section === "ot" ? "heb" : "grk";
     const note = section === "dc" ? `<p class="source-note">Read from the Septuagint Greek (Swete), the form in which the Church received this book.</p>` : "";
     const cols = columns(section);
     const poly = settings.view === "polyglot";
-    el.className = `view-${settings.view} sec-${section}` + (poly ? ` cols-${cols.length}` : "");
+    el.className = `view-${settings.view} sec-${section} ${lensClasses()}` + (poly ? ` cols-${cols.length}` : "");
     el.style.setProperty("--cols", cols.map(([k]) => ({ orig: section === "ot" ? "1.35fr" : "1.25fr", eng: "1.1fr", lxx: "1fr", lat: ".95fr" }[k])).join(" "));
     el.innerHTML =
       `<header class="chap-head ${headLang}">
          <h1 class="orig ${headLang}" lang="${headLang === "heb" ? "he" : "grc"}">${esc(headLang === "heb" ? hebMarks(info.orig) : info.orig)}</h1>
          <div class="eng"><span>${esc(info.name)}</span><span class="num">${current.ch}</span></div>
-       </header>${note}` +
+       </header>${note}${lensBarHTML(section)}` +
       (poly ? `<div class="row head" aria-hidden="true">${cols.map(([k, label]) => `<div class="cell c-${k}">${esc(label)}</div>`).join("")}</div>` : "") +
       chapter.verses.map((v) => verseHTML(v, section)).join("");
     if (keepStudy) keepStudy = false; else closeStudy();
@@ -541,7 +686,7 @@
     const sel = selected;
     const tab = $(".tabs [aria-selected='true']");
     const tabName = tab ? tab.dataset.tab : "word";
-    renderChapter().then(() => {
+    return renderChapter().then(() => {
       if (!sel) return;
       const b = $(`#v${sel.v} .w[data-i="${sel.i}"]`);
       if (b) openStudy(b, tabName);
@@ -558,6 +703,8 @@
     $("#chapter").innerHTML = `<article class="about">
       <h1>Ad Fontes</h1>
       <p>A Bible read in the languages it was written in, with the Greek, Latin and English beside it. Point at any Hebrew or Greek word to see what it means and which English words translate it. Select it to open its dictionaries and every place it occurs.</p>
+      <h2>English that shows the original</h2>
+      <p>Above each chapter, lenses mark in the English what the Hebrew and Greek say and plain English hides: the original word order, words the translators supplied, roots repeated through the chapter, plural “you”, the kind of action a Greek verb describes, and commands. They are computed from the grammar of every word and from the word-by-word alignment of the English.</p>
       <h2>Ways to read</h2>
       <dl>
         <dt>Polyglot</dt><dd>Hebrew (or Greek), English, the Septuagint and the Vulgate side by side, verse by verse, in the tradition of the printed polyglot Bibles.</dd>
@@ -627,6 +774,26 @@
     });
 
     const text = $("#chapter");
+    text.addEventListener("click", (e) => {
+      const lens = e.target.closest("[data-lens]");
+      if (lens) {
+        const k = lens.dataset.lens;
+        settings.lenses[k] = !settings.lenses[k];
+        saveSettings();
+        const y = window.scrollY;
+        rerender().then(() => window.scrollTo(0, y));
+        return;
+      }
+      const th = e.target.closest("[data-thread]");
+      if (th) {
+        const k = th.dataset.thread;
+        const on = !th.classList.contains("on");
+        $$(".thread.on").forEach((x) => x.classList.remove("on"));
+        $$(".focus", text).forEach((x) => x.classList.remove("focus"));
+        text.classList.toggle("focus-on", on);
+        if (on) { th.classList.add("on"); $$(`.verse .th${k}`, text).forEach((x) => x.classList.add("focus")); }
+      }
+    });
     text.addEventListener("mouseover", (e) => {
       const w = e.target.closest(".w");
       if (w) { lightWord(w); showBar(w); return; }

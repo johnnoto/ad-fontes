@@ -10,6 +10,19 @@ A Bible reader built around the original languages. The Hebrew of the Old Testam
 | **Reader** | The original at full size with the other languages beneath each verse. |
 | **Interlinear** | Each word with its English gloss (and optionally a transliteration) beneath it. |
 
+## English that shows the original
+
+The English is not left to stand on its own. Six **lenses**, switched on and off above each chapter, mark in the English what the Hebrew and Greek say and plain English hides. They are computed from the word alignments and the grammar of every word:
+
+| Lens | What it shows |
+|---|---|
+| **Original order** | The English rearranged to follow the Hebrew or Greek word by word, each piece tied to its word; words English leaves untranslated (like the Hebrew object marker) appear as their gloss |
+| **Supplied words** | English words with no Hebrew or Greek word behind them are faded, like the KJV's italics but computed |
+| **Repeated roots** | Up to eight roots that recur in the chapter get a color, under both the original word and its English, so repetition and wordplay hidden by varied English becomes visible; select one to see only it |
+| **Plural "you"** | Marks "you" wherever the original speaks to more than one person |
+| **Verb action** (Greek) | Dotted: ongoing action (present, imperfect). Double: completed with lasting effect (perfect) |
+| **Commands** | Imperatives, and in Hebrew the "let…" forms (jussive, cohortative), in bold |
+
 ## Working with a word
 
 - **Point** at a Hebrew or Greek word: its English words light up in the translation, and a bar at the bottom shows its form, transliteration, gloss, grammar and Strong's number. Pointing at an English word lights up the original word it translates.
