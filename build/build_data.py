@@ -635,6 +635,7 @@ def main():
     src, out = args.src, args.out
     import align
     import lexicons
+    import xalign
 
     tahot = parse_tahot(src)
     forms = GreekForms()
@@ -687,6 +688,8 @@ def main():
         return None, None
 
     english = defaultdict(dict)       # translation id -> {(code, c, v): text or {"t","a"}}
+    all_chapters = {}                 # code -> {c: [verses]}
+    ot_items, nt_items, dc_items = [], [], []
     lxx_used = {}                     # (swete stem, c, v) -> (code, c, v) where it is shown
     index = {"books": [], "jps_source": jps_source}
 
@@ -739,6 +742,7 @@ def main():
                         verse["lr"] = lxxref
                 if la:
                     verse["la"] = la
+                ot_items.append((key, rec["w"], lxx, la))
                 chapters[hc].append(verse)
         elif section == "dc":
             for (_, c, v) in sorted(k for k in swete if k[0] == stem):
@@ -750,6 +754,7 @@ def main():
                 lxx_used.setdefault((stem, c, v), key)
                 if (engname, c, v) in vul:
                     rec["la"] = vul[(engname, c, v)]
+                dc_items.append((key, rec["lxx"], rec.get("la")))
                 chapters[c].append(rec)
         else:  # nt
             for (_, c, v) in [k for k in tagnt if k[0] == code]:
@@ -763,15 +768,65 @@ def main():
                 rec = {"v": v, "w": [compact_word(w) for w in tagnt[key]]}
                 if (engname, c, v) in vul:
                     rec["la"] = vul[(engname, c, v)]
+                nt_items.append((key, tagnt[key], rec.get("la")))
                 chapters[c].append(rec)
 
         if not chapters:
             log("WARNING: no data for", code)
             continue
+        all_chapters[code] = chapters
+        index["books"].append({"code": code, "name": name, "orig": orig, "section": section, "chapters": sorted(chapters.keys())})
+
+    # ---- Septuagint and Vulgate linked word by word to the original (statistical alignment)
+    lemmas = {k: v for k, v in forms.lemma.items() if len(k) == 5}
+    per_verse, equivalents, eq_forms = xalign.align_versions(ot_items, nt_items, dc_items, tagnt, lemmas)
+    latin_lemmas = set()
+    for code, chapters in all_chapters.items():
         for c, verses in chapters.items():
             verses.sort(key=lambda x: x["v"])
+            for verse in verses:
+                pv = per_verse.get((code, c, verse["v"]), {})
+                if "lt" in pv:
+                    verse["lt"] = pv["lt"]
+                    verse.pop("lxx", None)
+                if "la" in pv:
+                    verse["lat"] = pv["la"]
+                    verse.pop("la", None)
+                    latin_lemmas.update(t[2] for t in pv["la"] if len(t) > 2 and t[2])
             write_json(os.path.join(out, code, f"{c}.json"), {"b": code, "c": c, "verses": verses})
-        index["books"].append({"code": code, "name": name, "orig": orig, "section": section, "chapters": sorted(chapters.keys())})
+
+    lexdir = os.path.join(src, "STEPBible-Data", "Lexicons")
+    brief_H = parse_lexicon(glob.glob(os.path.join(lexdir, "TBESH*.txt"))[0])
+    brief_G = parse_lexicon(glob.glob(os.path.join(lexdir, "TBESG*.txt"))[0])
+    latin = {}
+    if os.path.isdir(os.path.join(src, "lexica", "CTS_XML_TEI", "perseus", "pdllex", "lat")):
+        latin = lexicons.build_latin(src, latin_lemmas)
+
+    def short(g):
+        return re.sub(r"\s+", " ", (g or "")).strip()[:60]
+
+    def eq_display(rec):
+        out = {}
+        for kind, items in rec.items():
+            if kind.endswith("_n"):
+                out[kind] = items
+                continue
+            rows = []
+            for key, n in items:
+                if kind == "lxx":
+                    if key.startswith("G"):
+                        b = brief_G.get(key) or brief_G.get(key[:5]) or []
+                        rows.append([lemmas.get(key) or (b[0] if b else key), key, n, short(b[3] if len(b) > 3 else "")])
+                    else:
+                        rows.append([eq_forms.get(key, key[2:]), "", n, ""])
+                elif kind == "heb":
+                    b = brief_H.get(key) or []
+                    rows.append([(b[0] if b else key).lstrip("/"), key, n, short(b[3] if len(b) > 3 else "")])
+                elif kind == "lat":
+                    rows.append([key, "", n, short((latin.get(key) or {}).get("g", ""))])
+            out[kind] = rows
+        return out
+    equivalents = {k: eq_display(v) for k, v in equivalents.items()}
 
     # ---- English translations, one file per chapter
     for tr, verses in english.items():
@@ -783,7 +838,7 @@ def main():
         log(f"English {tr}: {len(verses)} verses")
     index["translations"] = {
         "ot": [["bsb", "Berean Standard Bible", 1], ["ylt", "Young’s Literal", 1], ["jps", "JPS 1917", 0], ["kjv", "King James", 0]],
-        "nt": [["ylt", "Young’s Literal (from the TR)", 1], ["kjv", "King James (from the TR)", 0], ["bsb", "Berean Standard Bible", 1]],
+        "nt": [["bsb", "Berean Standard Bible", 1], ["ylt", "Young’s Literal (from the TR)", 1], ["kjv", "King James (from the TR)", 0]],
         "dc": [["kjv", "KJV Apocrypha (from the Greek)", 0], ["drc", "Douay-Rheims (from the Latin)", 0]],
     }
 
@@ -844,6 +899,8 @@ def main():
         c["o"].sort(key=lambda o: (canon(o[0]), o[1]))
         rec = {"n": len(c["o"]), "o": c["o"],
                "r": sorted(([k, n] for k, n in c["r"].items()), key=lambda x: -x[1])[:16]}
+        if equivalents.get(st):
+            rec["eq"] = equivalents[st]
         if st[0] == "G" and lxx_hits.get(st):
             hits = lxx_hits[st]
             hits = sorted(set(hits), key=canon)
@@ -857,14 +914,15 @@ def main():
     log(f"concordance: {len(conc)} words, {total / 1e6:.1f} MB")
 
     # ---- dictionaries
-    lexdir = os.path.join(src, "STEPBible-Data", "Lexicons")
-    write_lexicon(parse_lexicon(glob.glob(os.path.join(lexdir, "TBESH*.txt"))[0]), "H", out)
-    write_lexicon(parse_lexicon(glob.glob(os.path.join(lexdir, "TBESG*.txt"))[0]), "G", out)
+    write_lexicon(brief_H, "H", out)
+    write_lexicon(brief_G, "G", out)
     if os.path.isdir(os.path.join(src, "HebrewLexicon")):
         lexicons.write_dict(lexicons.build_hebrew(src), "H", out)
     if os.path.isdir(os.path.join(src, "Abbott-Smith")):
         lemmas = {k: v for k, v in forms.lemma.items() if len(k) == 5}
         lexicons.write_dict(lexicons.build_greek(src, lemmas), "G", out)
+    if latin:
+        lexicons.write_latin(latin, out)
     write_json(os.path.join(out, "index.json"), index)
     log("done")
 

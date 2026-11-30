@@ -10,6 +10,15 @@ A Bible reader built around the original languages. The Hebrew of the Old Testam
 | **Reader** | The original at full size with the other languages beneath each verse. |
 | **Interlinear** | Each word with its English gloss (and optionally a transliteration) beneath it. |
 
+## Colors across four languages
+
+Each Hebrew or Greek word has its own color, and every English, Septuagint and Latin word that translates it takes the same color, so you can see at a glance which word in each language answers to which. (A "Repeated roots" mode colors by root through the chapter instead.)
+
+- English is linked by Clear Bible's hand-made alignments.
+- The Septuagint and Vulgate are linked by **statistical word alignment** (`build/xalign.py`): eflomal learns word correspondences from all ~30,000 verses, run in both directions and symmetrized. About 88% of Septuagint words and 91% of Vulgate words are linked; individual links are occasionally wrong, but the Bible-wide patterns are reliable (e.g. חֶסֶד → ἔλεος 188× → *misericordia* 216×).
+
+Selecting a word opens its **four witnesses**: the word in the original, the Septuagint's word (or, for the New Testament, the Hebrew word it stands for in the Septuagint), the Vulgate's word and the English. Each comes with its meaning and how that language usually renders it across the Bible, followed by a **combined sense** gathered from all four. The Dictionaries tab adds the Septuagint word's Greek lexicon entry and the Vulgate word's Lewis & Short entry beside the original's own dictionaries.
+
 ## English that shows the original
 
 The English is not left to stand on its own. Six **lenses**, switched on and off above each chapter, mark in the English what the Hebrew and Greek say and plain English hides. They are computed from the word alignments and the grammar of every word:
@@ -36,9 +45,9 @@ The English is not left to stand on its own. Six **lenses**, switched on and off
 
 | Part | Primary text | Beside it |
 |---|---|---|
-| Old Testament (39 books) | Hebrew: Westminster Leningrad Codex, with cantillation | English (Berean Standard Bible or Young's Literal, both word-linked; JPS 1917; KJV), Septuagint (Swete), Vulgate |
+| Old Testament (39 books) | Hebrew: Westminster Leningrad Codex, with cantillation | English (Berean Standard Bible or Young's Literal, both word-linked; JPS 1917; KJV), Septuagint (Swete) and Vulgate, both word-linked |
 | Deuterocanon (Tobit, Judith, Wisdom, Sirach, Baruch, 1–2 Maccabees) | Septuagint Greek (Swete) | English (KJV Apocrypha or Douay-Rheims), Vulgate |
-| New Testament (27 books) | Greek: Textus Receptus, Scrivener 1894 | English (Young's Literal, word-linked and translated from the TR; KJV; BSB), Vulgate |
+| New Testament (27 books) | Greek: Textus Receptus, Scrivener 1894 | English (Berean Standard Bible or Young's Literal, both word-linked; KJV), Vulgate, word-linked |
 
 ## How it works
 
@@ -61,7 +70,8 @@ cd site && python3 -m http.server 8000                      # open http://localh
 |---|---|
 | `site/app.js` | Reader: routing (`#/Gen/1/5`), the three views, hover linking, word study panel, settings |
 | `build/align.py` | Maps Clear Bible's word alignments onto the words Ad Fontes displays |
-| `build/lexicons.py` | Builds the dictionaries (BDB, Strong's, Abbott-Smith, LSJ) |
+| `build/lexicons.py` | Builds the dictionaries (BDB, Strong's, Abbott-Smith, LSJ, Lewis & Short) |
+| `build/xalign.py` | Statistical word alignment of the Septuagint and Vulgate to the original |
 | `experimental/ai-companion/` | The earlier AI companion and its prompts, kept out of the site for now |
 | `site/morph.js` | Turns morphology codes (`HVqp3ms`, `V-AAI-3S`) into plain English |
 | `site/style.css` | All styling; the palette and fonts are defined at the top |
@@ -98,7 +108,6 @@ STEPBible's amalgamated Greek NT tags every word with accents, an English gloss 
 
 ## Ideas for next steps
 
-- Latin word lookup (Lewis & Short) once a suitably licensed lemmatized Vulgate is available
 - Hebrew–Greek word links between the Masoretic text and the Septuagint
 - Personal notes attached to verses
 - Search by English, by Hebrew/Greek word, or by Strong's number
@@ -117,7 +126,8 @@ STEPBible's amalgamated Greek NT tags every word with accents, an English gloss 
 - **Brown-Driver-Briggs, Strong's Hebrew:** [Open Scriptures HebrewLexicon](https://github.com/openscriptures/HebrewLexicon), CC BY 4.0
 - **Strong's Greek:** [Open Scriptures](https://github.com/openscriptures/strongs), public domain
 - **Abbott-Smith:** [translatable-exegetical-tools](https://github.com/translatable-exegetical-tools/Abbott-Smith), CC BY-SA 4.0
-- **Liddell-Scott-Jones:** [Perseus Digital Library](https://github.com/PerseusDL/lexica), CC BY-SA 4.0
+- **Liddell-Scott-Jones, Lewis & Short:** [Perseus Digital Library](https://github.com/PerseusDL/lexica), CC BY-SA 4.0
+- **Latin lemmatization:** [simplemma](https://github.com/adbar/simplemma) (MIT); **word alignment:** [eflomal](https://github.com/robertostling/eflomal) (GPL-3.0, used at build time only)
 - **Clementine Vulgate, KJV, KJV Apocrypha, YLT, Douay-Rheims:** public domain, via [scrollmapper/bible_databases](https://github.com/scrollmapper/bible_databases)
 - **Fonts:** Noto Serif Hebrew, GFS Didot, Alegreya (SIL Open Font License, via Google Fonts)
 

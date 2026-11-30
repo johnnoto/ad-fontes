@@ -24,6 +24,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install the word aligner and Latin lemmatizer
+        run: pip install eflomal simplemma
+
       - name: Cache source texts
         uses: actions/cache@v4
         with:

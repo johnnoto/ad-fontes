@@ -291,3 +291,71 @@ def write_dict(entries, letter, outdir):
             json.dump(ent, fh, ensure_ascii=False, separators=(",", ":"))
         total += os.path.getsize(p)
     log(f"dict {letter}: {len(entries)} entries, {total / 1e6:.1f} MB")
+
+
+# ------------------------------------------------------------------ Latin: Lewis & Short
+def build_latin(src, lemmas, max_chars=6000):
+    """Lewis & Short entries for the lemmas that occur in the Vulgate. Returns {lemma: {"g": short gloss, "h": html}}."""
+    def norm(s):
+        s = unicodedata.normalize("NFD", s.lower())
+        s = "".join(c for c in s if not unicodedata.combining(c))
+        return re.sub(r"[^a-z]", "", s.replace("j", "i").replace("æ", "ae").replace("œ", "oe"))
+
+    want = {norm(l): l for l in lemmas if l}
+    rules = {
+        "orth": lambda el, i: f'<b class="lat" lang="la">{i}</b>',
+        "hi": lambda el, i: f"<b>{i}</b>" if el.get("rend") == "ital" else i,
+        "quote": lambda el, i: f'<i lang="la">{i}</i>',
+        "bibl": lambda el, i: f'<span class="bibl">{tidy(i)}</span>',
+        "author": lambda el, i: f"{i} ",
+        "sense": lambda el, i: f'<div class="sense l{el.get("level") or 1}"><span class="sn">{html.escape(el.get("n") or "")}</span> {i}</div>',
+        "pb": lambda el, i: "", "cb": lambda el, i: "",
+        "etym": lambda el, i: f'<span class="pos">({i})</span>',
+        "gen": lambda el, i: f'<span class="pos">{i}</span>',
+        "itype": lambda el, i: i,
+        "usg": lambda el, i: f"<i>{i}</i>",
+    }
+    out = {}
+    files = sorted(glob.glob(os.path.join(src, "lexica", "CTS_XML_TEI", "perseus", "pdllex", "lat", "ls", "*.xml")))
+    for fp in files:
+        for ev, el in ET.iterparse(fp, events=("end",)):
+            if el.tag.split("}")[-1] != "entryFree":
+                continue
+            k = norm(re.sub(r"\d+$", "", el.get("key") or ""))
+            if k in want:
+                gloss = ""
+                GRAM = re.compile(r"^(gen|abl|acc|dat|nom|voc|plur|sing|sc|cf|v|lit|fig|trop|absol|act|pass|dep|perf|sup|part|adv|comp|i\.|e\.|q\.|id|ib)\b", re.I)
+                for h in el.iter():
+                    if h.tag.split("}")[-1] == "hi" and h.get("rend") == "ital":
+                        g = text_of(h).strip().rstrip(".,;:")
+                        if len(g) >= 3 and not GRAM.match(g):
+                            gloss = g
+                            break
+                body = tidy(render(el, rules))
+                if len(body) > max_chars:
+                    cut = body.rfind("</div>", 0, max_chars)
+                    body = (body[:cut + 6] if cut > 0 else body[:max_chars]) + '<p class="src-note">Abridged; see the full entry at the Perseus Digital Library.</p>'
+                lem = want[k]
+                if lem in out:
+                    if len(out[lem]["h"]) < 12000:
+                        out[lem]["h"] += '<hr>' + body
+                else:
+                    out[lem] = {"g": gloss, "h": body}
+            el.clear()
+    log(f"Lewis & Short: {len(out)} of {len(want)} Vulgate lemmas found")
+    return out
+
+
+def write_latin(entries, outdir):
+    shards = defaultdict(dict)
+    for k, v in entries.items():
+        shards[(k[:2] or "_")][k] = v
+    d = os.path.join(outdir, "latin")
+    os.makedirs(d, exist_ok=True)
+    total = 0
+    for sh, ent in shards.items():
+        p = os.path.join(d, f"{sh}.json")
+        with open(p, "w", encoding="utf-8") as fh:
+            json.dump(ent, fh, ensure_ascii=False, separators=(",", ":"))
+        total += os.path.getsize(p)
+    log(f"Latin dictionary: {len(entries)} entries, {total / 1e6:.1f} MB")

@@ -9,8 +9,9 @@
   // ------------------------------------------------------------------ settings
   const DEFAULTS = {
     view: "polyglot", marks: "full", translit: false, lxx: true, latin: true, english: true,
-    tr: { ot: "bsb", nt: "ylt", dc: "kjv" }, size: 1,
-    lenses: { order: false, sup: true, roots: true, you: true, aspect: true, cmd: true },
+    tr: { ot: "bsb", nt: "bsb", dc: "kjv" }, size: 1,
+    lenses: { order: false, sup: true, you: true, aspect: true, cmd: true },
+    color: "words",
     night: window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches,
   };
   const store = {
@@ -134,7 +135,6 @@
   const LENSES = [
     ["order", "Original order", "English rearranged to follow the {lang} word by word."],
     ["sup", "Supplied words", "Faded words have no {lang} word behind them; the translators added them for English."],
-    ["roots", "Repeated roots", "Words from the same {lang} root share a color, showing repetition the translation can hide."],
     ["you", "Plural “you”", "Marked where the {lang} speaks to more than one person; English “you” cannot tell."],
     ["aspect", "Verb action", "Dotted: ongoing action (present, imperfect). Double: completed, with lasting effect (perfect)."],
     ["cmd", "Commands", "Bold: commands and wishes (imperatives; in Hebrew also “let…” forms)."],
@@ -207,22 +207,37 @@
   }
 
   function lensClasses() {
-    return Object.entries(settings.lenses).filter(([, on]) => on).map(([k]) => "lens-" + k).join(" ");
+    const l = Object.entries(settings.lenses).filter(([k, on]) => on && k !== "roots").map(([k]) => "lens-" + k);
+    if (settings.color === "roots") l.push("lens-roots");
+    l.push("color-" + settings.color);
+    return l.join(" ");
   }
+  const COLORS = 10;
+  const firstLink = (a) => (a === -1 || a == null ? -1 : Array.isArray(a) ? a[0] : a);
+  const linksOf = (a) => (a === -1 || a == null ? "" : Array.isArray(a) ? a.join(" ") : String(a));
+  const kCls = (i) => (settings.color === "words" && i != null && i >= 0 ? ` k${i % COLORS}` : "");
+  const COLOR_MODES = [["words", "Each word", "Every Hebrew or Greek word has its own color; its English, Septuagint and Latin words share it."],
+    ["roots", "Repeated roots", "Words from the same root share a color through the chapter, showing repetition the translation can hide."],
+    ["off", "None", "No colors."]];
 
   function lensBarHTML(section) {
     const list = lensesFor(section);
-    if (!list.length || !settings.english) return "";
+    if (section === "dc") return `<div class="lensbar"><div class="lens-row"><span class="lens-label">Colors</span>${COLOR_MODES.filter(([k]) => k !== "roots").map(([k, label, help]) =>
+      `<button class="lens" data-color="${k}" aria-pressed="${settings.color === k}" title="${esc(help)}">${label}</button>`).join("")}</div></div>`;
     const lang = section === "ot" ? "Hebrew" : "Greek";
+    const colorChips = COLOR_MODES.map(([k, label, help]) =>
+      `<button class="lens" data-color="${k}" aria-pressed="${settings.color === k}" title="${esc(help)}">${label}</button>`).join("");
     const chips = list.map(([k, label, help]) =>
       `<button class="lens" data-lens="${k}" aria-pressed="${!!settings.lenses[k]}" title="${esc(help.replace("{lang}", lang))}">${label}</button>`).join("");
     const legend = list.filter(([k]) => settings.lenses[k]).map(([k, label, help]) =>
       `<li><span class="lg-key lg-${k}">${{ order: "1 2 3", sup: "is", roots: "", you: "you", aspect: "", cmd: "Go" }[k]}</span>${esc(help.replace("{lang}", lang))}</li>`).join("");
-    const threads = settings.lenses.roots && notes.threads.length
+    const threads = settings.color === "roots" && notes.threads.length
       ? `<div class="threads"><span class="th-label">Repeated in this chapter</span>${notes.threads.map((t) =>
           `<button class="thread th${t.k}" data-thread="${t.k}" title="Show only this word"><span class="${section === "ot" ? "heb" : "grk"}">${esc(t.form)}</span> ${esc(t.eng)} <span class="th-n">${t.count}</span></button>`).join("")}</div>`
       : "";
-    return `<div class="lensbar"><div class="lens-row"><span class="lens-label">English lenses</span>${chips}</div>
+    const colorHelp = (COLOR_MODES.find(([k]) => k === settings.color) || [])[2] || "";
+    return `<div class="lensbar"><div class="lens-row"><span class="lens-label">Colors</span>${colorChips}<span class="lens-help">${esc(colorHelp)}</span></div>
+      <div class="lens-row"><span class="lens-label">English lenses</span>${chips}</div>
       ${legend ? `<ul class="legend">${legend}</ul>` : ""}${threads}</div>`;
   }
 
@@ -248,7 +263,7 @@
   let renderingVerse = 0;
   function wordCls(i) {
     const n = notes.info[renderingVerse + ":" + i];
-    return n && n.th != null ? ` th${n.th}` : "";
+    return (n && n.th != null ? ` th${n.th}` : "") + kCls(i);
   }
   function glossHTML(w) {
     if (settings.view !== "interlinear") return "";
@@ -273,6 +288,7 @@
       if (n.divine && /^(LORD|GOD|Jehovah|Yahweh)$/i.test(word)) { cls.push("divine"); tips.push("the divine name, יהוה"); }
     }
     if (th != null && !FUNCTION_WORD.test(word.replace(/[^\w’'-]/g, ""))) cls.push("th" + th);
+    if (idx.length) cls.push(kCls(idx[0]).trim());
     return { cls: [...new Set(cls)].join(" "), tip: [...new Set(tips)].join("; ") };
   }
 
@@ -289,7 +305,7 @@
         for (const i of (a === -1 || a == null ? [] : Array.isArray(a) ? a : [a])) if (per[i]) per[i].push(k);
       });
       return `<span class="mirror">${verse.w.map((w, i) => {
-        if (!per[i].length) return `<span class="tok unit gloss-only" data-a="${i}" title="Not translated by a separate English word">${esc(glossOf(w) || "·")}</span>`;
+        if (!per[i].length) return `<span class="tok unit gloss-only${kCls(i)}" data-a="${i}" title="Not translated by a separate English word">${esc(glossOf(w) || "·")}</span>`;
         const ks = per[i].filter((k, j, arr) => arr.indexOf(k) === j);
         const text = ks.map((k) => e.t[k].trim().replace(/^[“‘"(]+|[,.;:!?”’")]+$/g, "")).filter(Boolean).join(" ");
         const { cls, tip } = tokenNotes(vnum, i, text.split(" ").find((x) => YOU.test(x)) || text);
@@ -307,6 +323,19 @@
     }).join("");
   }
 
+  // Septuagint and Vulgate tokens, linked to the original words (statistical alignment)
+  function xHTML(tokens, kind) {
+    if (!tokens) return "";
+    return tokens.map((t) => {
+      const [text, a, meta] = t;
+      const l = linksOf(a);
+      const m = meta ? (kind === "lat" ? ` data-lem="${esc(meta)}"` : ` data-st="${esc(meta)}"`) : "";
+      return `<span class="x${kCls(firstLink(a))}"${l ? ` data-a="${l}"` : ""}${m}>${esc(text)}</span>`;
+    }).join(" ");
+  }
+  const lxxHTML = (v) => xHTML(v.lt, "lxx");
+  const latHTML = (v) => xHTML(v.lat, "lat");
+
   function vnumHTML(v) {
     const alt = v.er && v.er !== "title" ? `<span class="alt">Eng ${esc(v.er)}</span>` : "";
     return `<a class="vnum" href="#/${current.book}/${current.ch}/${v.v}" aria-label="Verse ${v.v}">${v.v}${alt}</a>`;
@@ -314,7 +343,10 @@
 
   function originalHTML(v, section) {
     renderingVerse = v.v;
-    if (section === "dc") return `<p class="orig grk" lang="grc">${vnumHTML(v)}${esc(v.lxx)}</p>`;
+    if (section === "dc") {
+      const words = (v.lt || []).map(([t, , st], i) => `<button class="w${kCls(i)}" data-i="${i}"${st ? ` data-st="${st}" data-s="${baseStrong(st)}"` : ""}>${esc(t)}</button>`).join(" ");
+      return `<p class="orig grk" lang="grc">${vnumHTML(v)}${words}</p>`;
+    }
     const heb = section === "ot";
     const words = (v.w || []).map((w, i) => (heb ? hebWordHTML(w, i) : grkWordHTML(w, i))).join("");
     return `<p class="orig ${heb ? "heb" : "grk"}" lang="${heb ? "he" : "grc"}" dir="${heb ? "rtl" : "ltr"}">${vnumHTML(v)}${words}</p>`;
@@ -336,15 +368,15 @@
       const cells = columns(section).map(([k]) => {
         if (k === "orig") return `<div class="cell c-orig">${originalHTML(v, section)}</div>`;
         if (k === "eng") return `<div class="cell c-eng" lang="en">${englishHTML(v.v) || none}</div>`;
-        if (k === "lxx") return `<div class="cell c-lxx" lang="grc">${v.lxx ? (v.lr ? `<span class="lr">${esc(v.lr)}</span> ` : "") + esc(v.lxx) : none}</div>`;
-        return `<div class="cell c-lat" lang="la">${v.la ? esc(v.la) : none}</div>`;
+        if (k === "lxx") return `<div class="cell c-lxx" lang="grc">${v.lt ? (v.lr ? `<span class="lr">${esc(v.lr)}</span> ` : "") + lxxHTML(v) : none}</div>`;
+        return `<div class="cell c-lat" lang="la">${v.lat ? latHTML(v) : none}</div>`;
       });
       return `<section class="verse row" id="${id}" data-v="${v.v}">${cells.join("")}</section>`;
     }
     const sup = [];
     if (settings.english && english[v.v]) sup.push(`<div class="eng" lang="en"><span class="tag">${esc(trInfo(section)[1])}</span>${englishHTML(v.v)}</div>`);
-    if (section === "ot" && settings.lxx && v.lxx) sup.push(`<div class="lxx" lang="grc"><span class="tag">LXX${v.lr ? " " + esc(v.lr) : ""}</span>${esc(v.lxx)}</div>`);
-    if (settings.latin && v.la) sup.push(`<div class="la" lang="la"><span class="tag">Vulgate</span>${esc(v.la)}</div>`);
+    if (section === "ot" && settings.lxx && v.lt) sup.push(`<div class="lxx" lang="grc"><span class="tag">LXX${v.lr ? " " + esc(v.lr) : ""}</span>${lxxHTML(v)}</div>`);
+    if (settings.latin && v.lat) sup.push(`<div class="la" lang="la"><span class="tag">Vulgate</span>${latHTML(v)}</div>`);
     return `<section class="verse" id="${id}" data-v="${v.v}">${originalHTML(v, section)}${sup.length ? `<div class="support">${sup.join("")}</div>` : ""}</section>`;
   }
 
@@ -396,21 +428,19 @@
   // ------------------------------------------------------------------ hover linking + word bar
   const clearLit = () => $$(".lit").forEach((x) => x.classList.remove("lit"));
 
+  function lightIndex(verse, i) {
+    const b = $(`.w[data-i="${i}"]`, verse);
+    if (b) b.classList.add("lit");
+    $$(`.tok[data-a~="${i}"], .x[data-a~="${i}"]`, verse).forEach((t) => t.classList.add("lit"));
+  }
   function lightWord(btn) {
     clearLit();
-    const verse = btn.closest(".verse");
-    btn.classList.add("lit");
-    $$(`.tok[data-a~="${btn.dataset.i}"]`, verse).forEach((t) => t.classList.add("lit"));
+    lightIndex(btn.closest(".verse"), btn.dataset.i);
   }
   function lightToken(tok) {
     clearLit();
-    const verse = tok.closest(".verse");
     tok.classList.add("lit");
-    for (const i of tok.dataset.a.split(" ")) {
-      const b = $(`.w[data-i="${i}"]`, verse);
-      if (b) b.classList.add("lit");
-      $$(`.tok[data-a~="${i}"]`, verse).forEach((t) => t.classList.add("lit"));
-    }
+    for (const i of tok.dataset.a.split(" ")) lightIndex(tok.closest(".verse"), i);
   }
 
   function wordData(btn) {
@@ -422,7 +452,7 @@
   const glossOf = (w) => (w[2] || "").replace(/\//g, "").replace(/\s+/g, " ").trim().replace(/[,.;:·]+$/, "");
 
   function showBar(btn) {
-    if (isTouch()) return;
+    if (isTouch() || sectionOf(current.book) === "dc") return;
     const { w } = wordData(btn);
     const section = sectionOf(current.book);
     const heb = section === "ot";
@@ -460,10 +490,19 @@
     const e = english[vnum];
     if (!e || typeof e === "string") return "";
     const toks = e.t.filter((_, k) => { const a = e.a[k]; return a === i || (Array.isArray(a) && a.includes(i)); });
-    return toks.map((t) => t.trim()).join(" ").replace(/\s+([,.;:!?])/g, "$1").replace(/[,.;:]$/, "");
+    const out = toks.map((t) => t.trim().replace(/^[“‘"(]+|[,.;:!?”’")]+$/g, "")).filter(Boolean);
+    while (out.length > 1 && /^(and|or|of|the|a|an|to|but)$/i.test(out[out.length - 1])) out.pop();
+    while (out.length > 1 && /^(and|or|but|then|now)$/i.test(out[0])) out.shift();
+    return out.join(" ");
   }
 
   function openStudy(btn, tab) {
+    if (sectionOf(current.book) === "dc") {
+      $$(".w.sel").forEach((b) => b.classList.remove("sel"));
+      btn.classList.add("sel");
+      return btn.dataset.st ? openLemma(btn.dataset.st) : openPanel(`<div class="st-sub">${esc(bookInfo(current.book).name)} ${current.ch}</div>
+        <h2 class="st-word grk" lang="grc">${esc(btn.textContent)}</h2><p class="study-hint">This form of the word could not be matched to a dictionary entry.</p>`);
+    }
     const { v, w, i } = wordData(btn);
     const section = sectionOf(current.book);
     const heb = section === "ot";
@@ -484,7 +523,7 @@
         ${same.length > 1 ? `<dt>This chapter</dt><dd>${same.length} times, underlined in the text</dd>` : ""}
       </dl>
       ${tabsHTML(tab || "word", true)}`);
-    studyCtx = { kind: "word", st, ds: dStrong(w, section), w, heb };
+    studyCtx = { kind: "word", st, ds: dStrong(w, section), w, heb, v, i, section };
     showTab(tab || "word");
     // on small screens the study sheet covers the lower part of the page: keep the word visible above it
     if (window.innerWidth < 1100) {
@@ -521,9 +560,99 @@
     if (studyCtx === ctx && $("#tabBody")) $("#tabBody").innerHTML = html;
   }
 
+  async function latinEntry(lem) {
+    if (!lem) return null;
+    const d = await fetchJSON(`${DATA}latin/${lem.slice(0, 2) || "_"}.json`).catch(() => ({}));
+    const e = d[lem];
+    return e ? Object.assign({}, e, { g: (e.g || "").replace(/;\s*(plur|sing|gen|abl|acc|dat)\b.*$/i, "") }) : null;
+  }
+  const linkedTo = (tokens, i) => (tokens || []).filter((t) => t[1] === i || (Array.isArray(t[1]) && t[1].includes(i)));
+  const stripP = (s) => s.replace(/^[“‘"(\[]+|[,.;:!?·”’")\]]+$/g, "");
+
+  async function openLatin(lem, form) {
+    const e = await latinEntry(lem);
+    $$(".w.sel, .w.same").forEach((b) => b.classList.remove("sel", "same"));
+    selected = null;
+    studyCtx = null;
+    openPanel(`<div class="st-sub">Latin (Vulgate)</div>
+      <h2 class="st-word lat" lang="la">${esc(stripP(form || lem))}</h2>
+      <div class="st-line"><span class="st-tl">dictionary form: ${esc(lem)}</span></div>
+      ${e ? `<div class="st-gloss">${esc(e.g || "")}</div><details class="dict" open><summary>Lewis &amp; Short</summary><div class="dict-body">${e.h}</div>
+        <p class="src-note">Lewis and Short, <i>A Latin Dictionary</i> (1879), via the Perseus Digital Library.</p></details>`
+        : `<p class="study-hint">No Lewis &amp; Short entry was found for “${esc(lem)}”.</p>`}`);
+  }
+
+  // The four witnesses: the word in the original, the Septuagint, the Vulgate and English, with their meanings
+  async function witnessesHTML(ctx) {
+    const { v, i, w, heb } = ctx;
+    const [c, brief] = await Promise.all([lookup("conc", ctx.st), lookup("lex", ctx.ds)]);
+    const eq = (c && c.eq) || {};
+    const senses = new Map();
+    const addSense = (txt, src) => {
+      for (let part of String(txt || "").split(/[;,]| or /)) {
+        part = part.replace(/\(.*?\)|\[.*?\]|<[^>]*>/g, "").replace(/^\s*(to|a|an|the|of|be)\s+/i, "").replace(/\s+(and|or|of|the|to)$/i, "").trim().toLowerCase();
+        if (part.length < 2 || part.length > 28 || /^(gen|plur|sing|etc|cf|i\.e)\b/.test(part)) continue;
+        if (!senses.has(part)) senses.set(part, new Set());
+        senses.get(part).add(src);
+      }
+    };
+    const usualList = (items, fmt) => items && items.length ? `<div class="wt-usual">Across the Bible: ${items.slice(0, 3).map(fmt).join(", ")}</div>` : "";
+    const rows = [];
+
+    // 1. the original
+    const lemma = brief ? brief[0].replace(/^\//, "") : "";
+    const origGloss = brief ? brief[3] : glossOf(w);
+    addSense(origGloss, heb ? "H" : "G");
+    rows.push(["orig", heb ? "Hebrew" : "Greek", `<span class="${heb ? "heb" : "grk"}" lang="${heb ? "he" : "grc"}">${esc(cleanForm(w, heb))}</span>`,
+      `${lemma ? `<span class="${heb ? "heb" : "grk"}">${esc(heb ? hebMarks(lemma) : lemma)}</span> ` : ""}${esc(origGloss || "")}`, ""]);
+
+    // 2. Septuagint (OT) or the Hebrew behind the Greek (NT)
+    if (heb) {
+      const toks = linkedTo(v.lt, i);
+      let meaning = "";
+      for (const t of toks) {
+        if (!t[2]) continue;
+        const b = await lookup("lex", t[2]);
+        if (b) { meaning = `<span class="grk">${esc(b[0])}</span> ${esc(b[3])}`; addSense(b[3], "G"); break; }
+      }
+      (eq.lxx || []).slice(0, 2).forEach((x) => addSense(x[3], "G"));
+      rows.push(["lxx", "Septuagint", toks.length ? `<span class="grk" lang="grc">${esc(toks.map((t) => stripP(t[0])).join(" "))}</span>` : '<span class="none">not translated here</span>',
+        meaning, usualList(eq.lxx, (x) => `<span class="grk">${esc(x[0])}</span> ${x[2]}×`)]);
+    } else if (eq.heb && eq.heb.length) {
+      const top = eq.heb[0];
+      eq.heb.slice(0, 2).forEach((x) => addSense(x[3], "H"));
+      rows.push(["heb", "Hebrew behind it", `<button class="as-link heb" data-strong="${esc(top[1])}" lang="he">${esc(hebMarks(top[0]))}</button>`,
+        esc(top[3] || ""), usualList(eq.heb, (x) => `<span class="heb">${esc(hebMarks(x[0]))}</span> ${x[2]}×`) + '<div class="wt-usual">The Hebrew words this Greek word translates in the Septuagint.</div>']);
+    }
+
+    // 3. Vulgate
+    const lt = linkedTo(v.lat, i);
+    const lem = (lt.find((t) => t[2]) || [])[2];
+    const le = await latinEntry(lem);
+    if (le) addSense(le.g, "L");
+    (eq.lat || []).slice(0, 2).forEach((x) => addSense(x[3], "L"));
+    rows.push(["lat", "Vulgate", lt.length ? `<button class="as-link lat" data-lem="${esc(lem || "")}" lang="la">${esc(lt.map((t) => stripP(t[0])).join(" "))}</button>` : '<span class="none">not translated here</span>',
+      lem ? `<i>${esc(lem)}</i> ${esc(le ? le.g : "")}` : "", usualList(eq.lat, (x) => `<i>${esc(x[0])}</i> ${x[2]}×`)]);
+
+    // 4. English
+    const engHere = englishFor(v.v, i);
+    addSense(engHere, "E");
+    ((c && c.r) || []).slice(0, 4).forEach(([e]) => addSense(e, "E"));
+    rows.push(["eng", "English", engHere ? `<span class="eng-w">${esc(engHere)}</span>` : '<span class="none">not translated separately</span>', "",
+      usualList(c && c.r, ([e, n]) => `${esc(e)} ${n}×`)]);
+
+    const SRC = { H: "Hebrew", G: "Greek", L: "Latin", E: "English" };
+    const chips = [...senses.entries()].sort((a, b) => b[1].size - a[1].size).slice(0, 14).map(([t, srcs]) =>
+      `<span class="sense-chip" title="From the ${[...srcs].map((x) => SRC[x]).join(", ")}">${esc(t)}<span class="src-dots">${[...srcs].map((x) => `<i class="d-${x}"></i>`).join("")}</span></span>`).join("");
+    const kc = kCls(i).trim();
+    return `<div class="witnesses ${kc}">${rows.map(([k, label, here, meaning, usual]) =>
+      `<div class="wt-row wt-${k}"><div class="wt-lang">${label}</div><div class="wt-body"><div class="wt-here">${here}</div>${meaning ? `<div class="wt-mean">${meaning}</div>` : ""}${usual}</div></div>`).join("")}</div>
+      ${chips ? `<h3>Combined sense</h3><div class="senses">${chips}</div><p class="src-note">Meanings gathered from the Hebrew and Greek lexicons, Lewis &amp; Short, and how the word is translated; dots show which languages give each one, and the most widely shared come first.</p>` : ""}`;
+  }
+
   async function wordTab(ctx) {
     const { w, heb } = ctx;
-    let html = "";
+    let html = await witnessesHTML(ctx);
     if (heb) {
       const segs = w[0].split("/");
       const strongs = (w[3] || "").split("/");
@@ -541,7 +670,7 @@
     const brief = await lookup("lex", ctx.ds);
     if (brief) {
       const [lem, tl, , lgloss, meaning] = brief;
-      html += `<h3>Definition</h3><div class="lex-head"><span class="lex-lemma ${heb ? "heb" : "grk"}" lang="${heb ? "he" : "grc"}">${esc(heb ? hebMarks(lem.replace(/^\//, "")) : lem)}</span>
+      html += `<h3>Brief definition</h3><div class="lex-head"><span class="lex-lemma ${heb ? "heb" : "grk"}" lang="${heb ? "he" : "grc"}">${esc(heb ? hebMarks(lem.replace(/^\//, "")) : lem)}</span>
         <span class="st-tl">${esc(tl)}</span></div><div class="st-gloss">${esc(lgloss)}</div>
         <div class="lex-def">${cleanLex(meaning)}</div>
         <p class="src-note">STEPBible brief lexicon, abridged from ${heb ? "Brown-Driver-Briggs" : "Abbott-Smith"}.</p>`;
@@ -584,6 +713,27 @@
         <span class="st-tl">${esc(s.x || "")}</span>${s.p ? `<span class="st-tl">(${esc(s.p)})</span>` : ""}</div>
         ${s.s ? `<p>${s.s}</p>` : ""}${s.m ? `<p>${s.m}</p>` : ""}${s.u ? `<p><b>In the King James Version:</b> ${esc(s.u)}</p>` : ""}`,
         !parts.length, "James Strong, <i>Exhaustive Concordance of the Bible</i> (1890)."));
+    }
+    if (ctx.kind === "word") {
+      const c = await lookup("conc", ctx.st);
+      const eq = (c && c.eq) || {};
+      if (ctx.heb) {
+        const here = linkedTo(ctx.v.lt, ctx.i).find((t) => t[2]);
+        const gst = here ? baseStrong(here[2]) : eq.lxx && eq.lxx[0] && eq.lxx[0][1];
+        const gd = gst && (await lookup("dict", gst));
+        if (gd && (gd.as || gd.lsj)) {
+          const name = gd.st ? gd.st.w : gst;
+          parts.push(block(`The Septuagint’s word: <span class="grk">${esc(name)}</span>`, gd.as || gd.lsj[0], false,
+            gd.as ? "Abbott-Smith, <i>Manual Greek Lexicon</i>." : "Liddell-Scott-Jones, <i>A Greek-English Lexicon</i>."));
+        }
+      } else if (eq.heb && eq.heb[0]) {
+        const hd = await lookup("dict", eq.heb[0][1]);
+        if (hd && hd.bdb) parts.push(block(`The Hebrew behind it: <span class="heb">${esc(hebMarks(eq.heb[0][0]))}</span>`, hd.bdb[0], false, "Brown-Driver-Briggs."));
+      }
+      const lt = linkedTo(ctx.v.lat, ctx.i).find((t) => t[2]);
+      const lem = lt ? lt[2] : eq.lat && eq.lat[0] && eq.lat[0][0];
+      const le = await latinEntry(lem);
+      if (le) parts.push(block(`The Vulgate’s word: <i>${esc(lem)}</i>`, le.h, false, "Lewis and Short, <i>A Latin Dictionary</i> (1879), via the Perseus Digital Library."));
     }
     return parts.join("") || `<p class="study-hint">No dictionary entry for ${esc(ctx.st)}.</p>`;
   }
@@ -703,6 +853,8 @@
     $("#chapter").innerHTML = `<article class="about">
       <h1>Ad Fontes</h1>
       <p>A Bible read in the languages it was written in, with the Greek, Latin and English beside it. Point at any Hebrew or Greek word to see what it means and which English words translate it. Select it to open its dictionaries and every place it occurs.</p>
+      <h2>Colors across four languages</h2>
+      <p>Each Hebrew or Greek word has its own color, and the English, Septuagint and Latin words that translate it share that color. The English is linked by hand-made alignments (Clear Bible); the Septuagint and Vulgate are linked by statistical word alignment learned from the whole Bible, so a few of their links will be wrong. Select any word to see its four witnesses side by side, a combined sense gathered from all four, and each language’s dictionary.</p>
       <h2>English that shows the original</h2>
       <p>Above each chapter, lenses mark in the English what the Hebrew and Greek say and plain English hides: the original word order, words the translators supplied, roots repeated through the chapter, plural “you”, the kind of action a Greek verb describes, and commands. They are computed from the grammar of every word and from the word-by-word alignment of the English.</p>
       <h2>Ways to read</h2>
@@ -728,6 +880,7 @@
       <dl>
         <dt>Hebrew</dt><dd>Brown-Driver-Briggs (Open Scriptures, CC BY 4.0), Strong’s Hebrew Dictionary with its King James renderings, and STEPBible’s brief lexicon.</dd>
         <dt>Greek</dt><dd>Abbott-Smith’s <i>Manual Greek Lexicon of the New Testament</i> (CC BY-SA), Liddell-Scott-Jones for classical usage from Homer onward (Perseus Digital Library, CC BY-SA 4.0), Strong’s Greek Dictionary and STEPBible’s brief lexicon.</dd>
+        <dt>Latin</dt><dd>Lewis and Short, <i>A Latin Dictionary</i> (1879), via the Perseus Digital Library (CC BY-SA 4.0); Vulgate words are reduced to dictionary form with simplemma.</dd>
         <dt>Concordance</dt><dd>Built from the tagged texts: every occurrence of each word, where it clusters, how the Berean Standard Bible translates it each time, and, for Greek words, where they appear in the Septuagint.</dd>
       </dl>
       <h2>Keys</h2>
@@ -775,6 +928,14 @@
 
     const text = $("#chapter");
     text.addEventListener("click", (e) => {
+      const cm = e.target.closest("[data-color]");
+      if (cm) {
+        settings.color = cm.dataset.color;
+        saveSettings();
+        const y = window.scrollY;
+        rerender().then(() => window.scrollTo(0, y));
+        return;
+      }
       const lens = e.target.closest("[data-lens]");
       if (lens) {
         const k = lens.dataset.lens;
@@ -797,23 +958,26 @@
     text.addEventListener("mouseover", (e) => {
       const w = e.target.closest(".w");
       if (w) { lightWord(w); showBar(w); return; }
-      const t = e.target.closest(".tok");
+      const t = e.target.closest(".tok, .x[data-a]");
       if (t) lightToken(t);
     });
     text.addEventListener("mouseout", (e) => {
       const to = e.relatedTarget;
-      if (!to || !to.closest || !to.closest(".w, .tok")) { clearLit(); hideBar(); }
+      if (!to || !to.closest || !to.closest(".w, .tok, .x")) { clearLit(); hideBar(); }
     });
     text.addEventListener("focusin", (e) => { const w = e.target.closest(".w"); if (w) { lightWord(w); showBar(w); } });
     text.addEventListener("focusout", () => { clearLit(); hideBar(); });
     text.addEventListener("click", (e) => {
       const w = e.target.closest(".w");
       if (w) { openStudy(w); return; }
-      const t = e.target.closest(".tok");
-      if (t) {
+      const t = e.target.closest(".tok, .x");
+      if (!t) return;
+      if (t.dataset.a) {
         const b = $(`.w[data-i="${t.dataset.a.split(" ")[0]}"]`, t.closest(".verse"));
-        if (b) openStudy(b);
+        if (b) return openStudy(b);
       }
+      if (t.dataset.lem) return openLatin(t.dataset.lem, t.textContent);
+      if (t.dataset.st) return openLemma(t.dataset.st);
     });
 
     const study = $("#study");
@@ -824,6 +988,8 @@
       if (goTab) return showTab(goTab.dataset.tabGo);
       const sref = e.target.closest("[data-strong]");
       if (sref) { e.preventDefault(); return openLemma(sref.dataset.strong); }
+      const lref = e.target.closest("[data-lem]");
+      if (lref && lref.dataset.lem) return openLatin(lref.dataset.lem, lref.textContent);
       const rend = e.target.closest("[data-rend]");
       if (rend) {
         showTab("conc", rend.dataset.rend).then(() => { const oh = $("#occHead"); if (oh) oh.scrollIntoView({ block: "start" }); });
