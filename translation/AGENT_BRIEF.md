@@ -10,6 +10,8 @@ Read these first, in full:
 
 ## Your job
 
+If a file for one of your chapters already exists, a translator was interrupted while writing it. Read it, keep what is sound, and finish it so the check passes.
+
 Translate the chapters in your assignment, one chapter at a time:
 
 1. Run `python3 tools/show_chapter.py <Book> <chapter>` to see the chapter. Each original word is printed as `index:word(gloss|parsing)`, followed by the Septuagint (`LXX:`, Old Testament only) and the Vulgate (`VUL:`). In Tobit, Judith, Wisdom, Sirach, Baruch and 1–2 Maccabees the original is the Septuagint Greek, printed as `index:word` without glosses; translate from the Greek.
