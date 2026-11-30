@@ -425,3 +425,12 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--lapis); width:
 .src-dots i { width: .42rem; height: .42rem; border-radius: 50%; display: inline-block; }
 .d-H { background: var(--k1); } .d-G { background: var(--k0); } .d-L { background: var(--k3); } .d-E { background: var(--k2); }
 .dict summary .grk { font: 1.05rem var(--f-grk); } .dict summary .heb { font: 1.1rem var(--f-heb); }
+
+/* translator's notes under a verse */
+.tnotes { margin-top: .4rem; font: 400 .86rem/1.5 var(--f-ui); color: var(--muted); }
+.tnotes summary { cursor: pointer; color: var(--lapis); font-weight: 500; width: fit-content; list-style: none; }
+.tnotes summary::-webkit-details-marker { display: none; }
+.tnotes summary::before { content: "+ "; }
+.tnotes[open] summary::before { content: "− "; }
+.tnotes summary:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
+.tnotes p { margin: .45rem 0 0; color: var(--ink); max-width: 38rem; }

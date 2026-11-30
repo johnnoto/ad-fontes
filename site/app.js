@@ -9,7 +9,7 @@
   // ------------------------------------------------------------------ settings
   const DEFAULTS = {
     view: "polyglot", marks: "full", translit: false, lxx: true, latin: true, english: true,
-    tr: { ot: "bsb", nt: "bsb", dc: "kjv" }, size: 1,
+    tr: { ot: "adf", nt: "adf", dc: "kjv" }, size: 1,
     lenses: { order: false, sup: true, you: true, aspect: true, cmd: true },
     color: "words",
     night: window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches,
@@ -20,11 +20,11 @@
   };
   const saved = store.get("settings2", {});
   // v3: every English translation is linked; reset older saved translation choices to the new defaults once
-  if (saved.trv !== 3) delete saved.tr;
+  if (saved.trv !== 4) delete saved.tr;
   const settings = Object.assign({}, DEFAULTS, saved, {
     tr: Object.assign({}, DEFAULTS.tr, saved.tr || {}),
     lenses: Object.assign({}, DEFAULTS.lenses, saved.lenses || {}),
-    trv: 3,
+    trv: 4,
   });
   const saveSettings = () => store.set("settings2", settings);
   if (!store.get("settings2", {}).trv) saveSettings();
@@ -129,10 +129,13 @@
 
   // ------------------------------------------------------------------ translations
   const trList = (section) => (index.translations && index.translations[section]) || [];
-  function trInfo(section) {
+  // set while a chapter the chosen translation hasn't reached yet is shown in another one
+  let trFallback = null;
+  function trChosen(section) {
     const list = trList(section);
     return list.find((t) => t[0] === settings.tr[section]) || list[0] || ["", "", 0];
   }
+  const trInfo = (section) => (trFallback && trFallback.section === section ? trFallback.info : trChosen(section));
 
   // ------------------------------------------------------------------ English lenses
   // What English hides: computed from each word's grammar and from the word alignments.
@@ -299,6 +302,12 @@
 
   function englishHTML(vnum) {
     const e = english[vnum];
+    const body = englishBody(vnum, e);
+    return e && e.n && e.n.length
+      ? `${body}<details class="tnotes"><summary>${e.n.length === 1 ? "Translator’s note" : `${e.n.length} translator’s notes`}</summary>${e.n.map((p) => `<p>${esc(p)}</p>`).join("")}</details>`
+      : body;
+  }
+  function englishBody(vnum, e) {
     if (!e) return "";
     if (typeof e === "string") return esc(e);
     // hand-aligned translations mark unlinked words as supplied; statistical ones only leave them unlinked
@@ -393,11 +402,17 @@
     const section = info.section;
     $("#placeLabel").textContent = `${info.name} ${current.ch}`;
     document.title = `${info.name} ${current.ch} · Ad Fontes`;
-    const tr = trInfo(section);
+    trFallback = null;
+    const tr = trChosen(section);
+    const fallbackTr = trList(section).find((t) => t[0] !== tr[0] && t[0] === "bsb") || trList(section).find((t) => t[0] !== tr[0]);
+    const enFor = (t) => fetchJSON(`${DATA}en/${t[0]}/${current.book}/${current.ch}.json`);
     try {
       const [ch, en] = await Promise.all([
         fetchJSON(`${DATA}${current.book}/${current.ch}.json`),
-        tr[0] ? fetchJSON(`${DATA}en/${tr[0]}/${current.book}/${current.ch}.json`).catch(() => ({})) : Promise.resolve({}),
+        tr[0] ? enFor(tr).catch(() => fallbackTr ? enFor(fallbackTr).then((d) => {
+          trFallback = { section, info: [fallbackTr[0], `${fallbackTr[1]}; ${tr[1]} not yet made for this chapter`, fallbackTr[2]] };
+          return d;
+        }) : {}).catch(() => ({})) : Promise.resolve({}),
       ]);
       chapter = ch;
       english = en;

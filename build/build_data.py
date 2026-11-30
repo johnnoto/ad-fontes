@@ -990,6 +990,9 @@ def main():
     if latin:
         lexicons.write_latin(latin, out)
     write_json(os.path.join(out, "index.json"), index)
+    # the Ad Fontes Translation, from translation/adf/
+    import adf
+    adf.compile_all(out)
     log("done")
 
 
