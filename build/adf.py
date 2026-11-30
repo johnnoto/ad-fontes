@@ -62,6 +62,44 @@ def parse_file(path):
     return verses
 
 
+def check_books(out, books, chapters=None):
+    """Validate translation files without writing anything. Returns a list of problems."""
+    problems = []
+    for code in books:
+        for path in sorted(glob.glob(os.path.join(ROOT, "translation", TID, code, "*.adf")), key=lambda p: int(os.path.splitext(os.path.basename(p))[0])):
+            ch = int(os.path.splitext(os.path.basename(path))[0])
+            if chapters and ch not in chapters:
+                continue
+            src = json.load(open(os.path.join(out, code, f"{ch}.json"), encoding="utf-8"))
+            try:
+                verses = parse_file(path)
+            except ValueError as e:
+                problems.append(str(e))
+                continue
+            for v in src["verses"]:
+                n = len(v["w"]) if "w" in v else len(v.get("lt", []))
+                rec = verses.get(v["v"])
+                if rec is None:
+                    problems.append(f"{code} {ch}:{v['v']} missing")
+                    continue
+                used = set()
+                for lk in rec["a"]:
+                    for i in ([] if lk == -1 else lk if isinstance(lk, list) else [lk]):
+                        used.add(i)
+                        if i >= n:
+                            problems.append(f"{code} {ch}:{v['v']} links to word {i}, but the verse has {n} words (0–{n - 1})")
+                if "w" in v:
+                    skipped = [f"{i}:{w[2]}" for i, w in enumerate(v["w"]) if i not in used and "obj." not in w[2] and not w[2].startswith("<")]
+                else:
+                    skipped = [f"{i}:{t[0]}" for i, t in enumerate(v.get("lt", [])) if i not in used]
+                if len(skipped) > max(1, n // 6):
+                    problems.append(f"{code} {ch}:{v['v']} many original words have no English: {', '.join(skipped)}")
+            extra = sorted(set(verses) - {v["v"] for v in src["verses"]})
+            if extra:
+                problems.append(f"{code} {ch}: verse numbers not in the original: {extra}")
+    return problems
+
+
 def compile_all(out):
     index_path = os.path.join(out, "index.json")
     index = json.load(open(index_path, encoding="utf-8"))
@@ -111,4 +149,11 @@ def compile_all(out):
 
 if __name__ == "__main__":
     out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(ROOT, "site", "data")
+    if "--check" in sys.argv:
+        # python3 build/adf.py --check Gen [first_chapter last_chapter]   (checks only, writes nothing)
+        args = sys.argv[sys.argv.index("--check") + 1:]
+        chs = set(range(int(args[1]), int(args[2]) + 1)) if len(args) >= 3 else None
+        probs = check_books(out, args[0].split(","), chs)
+        print("\n".join(probs) if probs else "OK: no problems found")
+        sys.exit(1 if probs else 0)
     sys.exit(0 if compile_all(out) else 1)
