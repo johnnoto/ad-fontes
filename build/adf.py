@@ -131,7 +131,12 @@ def compile_all(out):
                 problems.append(f"{code} {ch}:{v} original words with no English: {', '.join(skipped)}")
         missing = sorted(set(sizes) - set(verses))
         if missing:
-            problems.append(f"{code} {ch}: verses not yet translated: {missing}")
+            # an unfinished chapter is not published: the reader falls back to another translation
+            problems.append(f"{code} {ch}: unfinished, not published (missing verses {missing[:5]}{'…' if len(missing) > 5 else ''})")
+            stale = os.path.join(out, "en", TID, code, f"{ch}.json")
+            if os.path.exists(stale):
+                os.remove(stale)
+            continue
         os.makedirs(os.path.join(out, "en", TID, code), exist_ok=True)
         with open(os.path.join(out, "en", TID, code, f"{ch}.json"), "w", encoding="utf-8") as f:
             json.dump({str(k): v for k, v in verses.items()}, f, ensure_ascii=False, separators=(",", ":"))
