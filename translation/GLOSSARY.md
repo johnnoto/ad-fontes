@@ -83,3 +83,20 @@ Pronouns for God are lower case: he, him, his.
 - Use the familiar English forms of names (Moses, Isaiah, Elijah, Jesus, Jerusalem). The Hebrew name of a place or person may go in a note when its meaning matters.
 - Psalm titles are verse 1 in the Hebrew numbering this site uses; translate them as verses.
 - Measures and money: keep the ancient unit (cubit, shekel, denarius) and add a note at first use in a book if it helps.
+
+## Settled during translation
+
+These choices were made in the first books; later books follow them.
+
+| Original | English |
+|---|---|
+| אֵל שַׁדַּי | God Almighty |
+| זֶרַע / σπέρμα | seed (offspring), so Galatians 3:16 stays visible |
+| בְּנֵי יִשְׂרָאֵל | the sons of Israel (the people as a whole: “the Israelites” only where “sons” would mislead) |
+| יַם סוּף | the Red Sea (note at first use in a book: Hebrew “Sea of Reeds”) |
+| כַּפֹּרֶת / ἱλαστήριον | mercy seat |
+| כֶּסֶף | silver (money only where coin is plainly meant) |
+| עֶבֶד | servant; slave where real bondage is meant |
+| גֹּאֵל הַדָּם | avenger of blood |
+| צְבָא | host, army |
+| “all around” | for סָבִיב |

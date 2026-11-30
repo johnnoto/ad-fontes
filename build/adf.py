@@ -31,7 +31,8 @@ def parse_line(text):
         elif m.group(5) is not None:
             add([m.group(5) + m.group(7)], _links(m.group(6)))
         else:
-            add([m.group(8)], -1)
+            # bracketed words without a link are supplied words: drop the brackets
+            add([m.group(8).replace("[", "").replace("]", "")], -1)
     if t:
         t[-1] = t[-1].rstrip()
     return t, a
