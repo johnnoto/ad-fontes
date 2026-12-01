@@ -68,6 +68,7 @@
   async function lookup(kind, st) {
     const b = baseStrong(st);
     if (!b) return null;
+    if (kind === "usage") return fetchJSON(`${DATA}usage/${b[0]}/${b}.json`).catch(() => null);
     const d = await fetchJSON(shard(kind, b)).catch(() => ({}));
     if (kind === "lex") return d[st] || d[b] || null;
     return d[b] || null;
@@ -795,6 +796,59 @@
     return [...new Set(m)].slice(0, 5).join("; ");
   };
 
+  // ---------------------------------------------------------------- the word in the authors' own words
+  let worksP = null;
+  const usageWorks = () => (worksP = worksP || fetchJSON(`${DATA}usage/works.json`).catch(() => ({ works: {}, canon: [] })));
+  const scaife = (urn, p) => `https://scaife.perseus.org/reader/${urn}:${encodeURIComponent(p)}/`;
+  function quoteHTML(text) {
+    const words = text.split(" ");
+    const at = Math.max(0, words.findIndex((w) => w.startsWith("*")));
+    const lo = Math.max(0, at - 13), hi = Math.min(words.length, at + 14);
+    const part = words.slice(lo, hi).map((w, i) => (lo + i === at ? `<b>${esc(w.slice(1))}</b>` : esc(w))).join(" ")
+      .replace(/ ([,.;·:!?])/g, "$1");
+    return `${lo > 0 ? "… " : ""}${part}${hi < words.length ? " …" : ""}`;
+  }
+  async function usageHTML(u) {
+    if (!u || !u.a || !u.a.length) return "";
+    const meta = await usageWorks();
+    const canon = meta.canon || [];
+    const mid = (r) => (r[2] + r[3]) / 2;
+    const pre = u.a.filter((r) => mid(r) <= 200);
+    if (!pre.length) return "";
+    const max = Math.max(...pre.map((r) => r[5]), 0.01);
+    const voice = (r) => `<li class="${canon.includes(r[0]) ? "canon" : ""}">
+        <span class="v-name">${esc(r[1])}</span><span class="v-date">${century(Math.round(mid(r)))}</span>
+        <span class="v-bar" title="${esc(`${r[4]} time${r[4] === 1 ? "" : "s"}; ${r[5]} per 10,000 words of ${r[1]}`)}"><span class="p-${periodOf(mid(r), "grc")}" style="width:${Math.max(2, Math.round((r[5] / max) * 100))}%"></span></span>
+        <span class="v-n">${r[4].toLocaleString()}</span></li>`;
+    // the main voices in date order; authors who use the word only once or twice are folded away
+    const top = new Set([...pre].sort((a, b) => b[4] - a[4]).slice(0, 12).map((r) => r[0]));
+    const main = pre.filter((r) => canon.includes(r[0]) || top.has(r[0]) || pre.length <= 16);
+    const minor = pre.filter((r) => !main.includes(r));
+    const voices = main.map(voice).join("") + (minor.length ? `</ol><details class="ages-more"><summary>${minor.length} more author${minor.length === 1 ? "" : "s"}</summary><ol class="voices">${minor.map(voice).join("")}</ol></details><ol class="voices">` : "");
+    const comps = (u.c || []).map(([w, n, g]) => `<span class="comp" title="${esc(`${n} times within five words`)}"><span class="grk" lang="grc">${esc(w)}</span>${g ? ` <span class="comp-g">${esc(g.split("; ")[0])}</span>` : ""}</span>`).join("");
+    const byCount = new Map(pre.map((r) => [r[0], r]));
+    const order = [...canon.filter((a) => byCount.has(a) && u.x[a]), ...pre.map((r) => r[0]).filter((a) => !canon.includes(a) && u.x[a])
+      .sort((a, b) => byCount.get(b)[4] - byCount.get(a)[4])];
+    const quote = (aid) => {
+      const r = byCount.get(aid);
+      return `<li><p class="q-who"><b>${esc(r[1])}</b> <span class="v-date">${century(Math.round(mid(r)))}</span></p>${u.x[aid].slice(0, 2).map((e) =>
+        `<blockquote lang="grc"><span class="grk">${quoteHTML(e[2])}</span>
+          <a class="q-ref" href="${scaife(e[0], e[1])}" target="_blank" rel="noopener" title="Read the passage with an English translation">${esc((meta.works || {})[e[0]] || "")} ${esc(e[1])}</a></blockquote>`).join("")}</li>`;
+    };
+    const first = order.slice(0, 12), rest = order.slice(12);
+    const laterN = u.a.filter((r) => mid(r) > 200).reduce((x, r) => x + r[4], 0);
+    return `<section class="ages lang-grc usage">
+      <h3 class="ages-title">In the authors’ own words</h3>
+      ${u.m ? `<p class="ages-gloss">${esc(u.m)}</p><p class="src-note ml-note">In brief, from Liddell and Scott’s <i>Intermediate Greek-English Lexicon</i>.</p>` : ""}
+      <p class="ages-first">Used by <b>${pre.length}</b> author${pre.length === 1 ? "" : "s"} before AD 200${laterN ? `, and ${laterN.toLocaleString()} times in later writers` : ""}. Bars show how often each one uses it for the size of their surviving work.</p>
+      <ol class="voices">${voices}</ol>
+      ${comps ? `<p class="comp-head">Keeps company with</p><p class="comps">${comps}</p>` : ""}
+      ${first.length ? `<ol class="quotes">${first.map(quote).join("")}</ol>` : ""}
+      ${rest.length ? `<details class="ages-more"><summary>${rest.length} more voice${rest.length === 1 ? "" : "s"}</summary><ol class="quotes">${rest.map(quote).join("")}</ol></details>` : ""}
+      <p class="src-note">Counted and quoted from the Perseus and First Thousand Years of Greek texts, lemmatized by Giuseppe Celano (CC BY-SA 4.0). Word identification is automatic, so an occasional sentence may belong to a look-alike word. Each reference opens the passage with an English translation at the Scaife Viewer.</p>
+    </section>`;
+  }
+
   async function throughAges(ctx, d) {
     const out = [];
     const NOTE_G = "Senses and glosses from Liddell-Scott-Jones (Logeion edition), dated by the authors each sense cites.";
@@ -804,8 +858,9 @@
       const bg = bdbGloss(d);
       if (bg) out.push(`<section class="ages lang-he"><h3 class="ages-title">In the Hebrew Bible</h3><p class="ages-gloss">${esc(bg)}</p><p class="src-note">Brown-Driver-Briggs.</p></section>`);
       if (d.jchr) out.push(await agesHTML(d.jchr, "he", "In the language of the sages", NOTE_H));
-    } else if (d.chr) {
-      out.push(await agesHTML(d.chr, "grc", "In Greek", NOTE_G));
+    } else {
+      if (d.chr) out.push(await agesHTML(d.chr, "grc", "In Greek", NOTE_G));
+      out.push(await usageHTML(await lookup("usage", ctx.st)));
     }
     if (ctx.kind === "word") {
       const c = await lookup("conc", ctx.st);
@@ -815,6 +870,7 @@
         const gst = here ? baseStrong(here[2]) : eq.lxx && eq.lxx[0] && eq.lxx[0][1];
         const gd = gst && (await lookup("dict", gst));
         if (gd && gd.chr) out.push(await agesHTML(gd.chr, "grc", `The Septuagint’s word, <span class="grk" lang="grc">${esc(gd.st ? gd.st.w : gst)}</span>, in Greek`, NOTE_G));
+        if (gst) out.push(await usageHTML(await lookup("usage", gst)));
       } else if (eq.heb && eq.heb[0]) {
         const hd = await lookup("dict", eq.heb[0][1]);
         if (hd) {

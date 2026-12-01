@@ -490,3 +490,30 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--lapis); width:
 .ages-bar .ab b { color: #fff; }
 :root[data-theme="night"] .ages-bar .ab b { color: inherit; }
 .age-chip.none { visibility: hidden; }
+
+/* the word in the authors' own words */
+.voices { list-style: none; margin: .5rem 0 .2rem; padding: 0; display: grid; gap: .18rem; }
+.voices li { display: grid; grid-template-columns: minmax(7rem, 11rem) 4.6rem 1fr 2.6rem; gap: .5rem; align-items: center;
+  font: 400 .8rem/1.25 var(--f-ui); color: var(--ink-soft); }
+.voices li.canon .v-name { color: var(--ink); font-weight: 600; }
+.v-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v-date { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+.v-bar { height: .5rem; background: var(--rule); border-radius: 1px; overflow: hidden; }
+.v-bar > span { display: block; height: 100%; background: var(--c, var(--lapis)); }
+.v-n { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.comp-head { margin: .7rem 0 .25rem; font: 600 .78rem/1.3 var(--f-ui); color: var(--ink-soft); }
+.comps { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; }
+.comp { padding: .1rem .45rem; border: 1px solid var(--rule); border-radius: 2px; font: 400 1rem/1.35 var(--f-grk); color: var(--ink); background: var(--page); }
+.quotes { list-style: none; margin: .8rem 0 0; padding: 0; display: grid; gap: .75rem; }
+.q-who { margin: 0 0 .2rem; font: 400 .85rem/1.3 var(--f-ui); color: var(--ink); }
+.quotes blockquote { margin: 0 0 .35rem; padding: 0 0 0 .7rem; border-left: 2px solid var(--rule); }
+.quotes blockquote .grk { font: 400 1.04rem/1.5 var(--f-grk); color: var(--ink); }
+.quotes blockquote b { color: var(--rubric); font-weight: 700; }
+.q-ref { display: block; margin-top: .1rem; font: 400 .74rem/1.3 var(--f-ui); color: var(--lapis); text-decoration: none; }
+.q-ref:hover, .q-ref:focus-visible { text-decoration: underline; }
+.q-ref::after { content: " ↗"; opacity: .7; }
+@media (max-width: 520px) { .voices li { grid-template-columns: 7rem 1fr 2.4rem; } .voices .v-date { display: none; } }
+.comp { font: 400 .8rem/1.35 var(--f-ui); }
+.comp .grk { font: 400 1rem/1.35 var(--f-grk); }
+.comp-g { color: var(--muted); font-style: italic; }
+.ml-note { margin-top: -.3rem; }

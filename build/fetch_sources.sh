@@ -47,6 +47,7 @@ clone https://github.com/openscriptures/strongs.git strongs /greek/StrongsGreekD
 clone https://github.com/translatable-exegetical-tools/Abbott-Smith.git Abbott-Smith /abbott-smith.tei.xml
 clone https://github.com/PerseusDL/lexica.git lexica "/CTS_XML_TEI/perseus/pdllex/grc/lsj/*.xml" "/CTS_XML_TEI/perseus/pdllex/lat/ls/*.xml"
 clone https://github.com/helmadik/LSJLogeion.git LSJLogeion
+clone https://github.com/blinskey/middle-liddell.git middle-liddell
 
 echo "Sefaria: JPS 1917 from Sefaria's public export (optional)"
 python3 "$HERE/fetch_sefaria.py" sefaria || echo "  Sefaria export unavailable; the build will use the JPS fallback."

@@ -989,6 +989,7 @@ def main():
     if os.path.isdir(os.path.join(src, "Abbott-Smith")):
         lemmas = {k: v for k, v in forms.lemma.items() if len(k) == 5}
         lexicons.write_dict(lexicons.build_greek(src, lemmas), "G", out)
+        lexicons.write_usage(out, src)
     if latin:
         lexicons.write_latin(latin, out)
     write_json(os.path.join(out, "index.json"), index)

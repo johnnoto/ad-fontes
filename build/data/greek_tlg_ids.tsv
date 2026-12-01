@@ -1,0 +1,48 @@
+# Dates for TLG author numbers not reached through LSJ's abbreviations. Years: negative = BC.
+# tlg id	name	from	to
+tlg0031	New Testament	50	100
+tlg0012	Homer	-750	-680
+tlg0013	Homeric Hymns	-650	-450
+tlg0591	Antisthenes	-420	-365
+tlg2313	Antisthenes	-420	-365
+tlg0610	Alcidamas	-400	-370
+tlg2255	Gorgias	-430	-380
+tlg1409	Heraclides Ponticus	-360	-320
+tlg1210	Autolycus of Pitane	-330	-300
+tlg0751	Hippocratic Corpus (spurious works)	-400	100
+tlg1463	1 Enoch (Greek)	-200	-1
+tlg1551	Sibylline Oracles	-150	300
+tlg0548	Apollodorus	50	150
+tlg1126	Anubion	50	100
+tlg1701	Testament of Abraham	50	150
+tlg1311	Didache	70	120
+tlg1271	Clement of Rome	95	97
+tlg1216	Epistle of Barnabas	100	132
+tlg1443	Ignatius of Antioch	105	115
+tlg1622	Polycarp	110	155
+tlg1419	Shepherd of Hermas	120	150
+tlg0708	Ammonius (grammarian)	100	200
+tlg1252	Contest of Homer and Hesiod	100	200
+tlg0645	Justin Martyr	150	165
+tlg1484	Martyrdom of Polycarp	155	160
+tlg0616	Polyaenus	160	165
+tlg0661	Polyaenus	160	165
+tlg1766	Tatian	165	175
+tlg1205	Athenagoras	176	180
+tlg1447	Irenaeus	180	190
+tlg1725	Theophilus of Antioch	180	185
+tlg0555	Clement of Alexandria	190	215
+tlg0646	Pseudo-Justin	200	400
+tlg0090	Agathemerus	200	300
+tlg2042	Origen	220	254
+tlg2115	Hippolytus	200	235
+tlg2959	Methodius	290	311
+tlg2018	Eusebius	300	339
+tlg2041	Eusebius	300	339
+tlg2021	Epiphanius	370	403
+tlg4013	Simplicius	520	560
+tlg4015	Philoponus	510	570
+tlg4102	Catenae on the New Testament	500	900
+tlg2200	Libanius	340	393
+tlg9006	Libanius	340	393
+tlg1765	Life of Aesop (Planudean)	1300	1310

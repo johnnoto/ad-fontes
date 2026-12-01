@@ -400,3 +400,64 @@ def write_latin(entries, outdir):
             json.dump(ent, fh, ensure_ascii=False, separators=(",", ":"))
         total += os.path.getsize(p)
     log(f"Latin dictionary: {len(entries)} entries, {total / 1e6:.1f} MB")
+
+
+# ------------------------------------------------------------------ Greek usage from the literature (build/corpus_greek.py)
+def middle_liddell(src):
+    """{gkey(lemma): "first glosses"} from Liddell and Scott's Intermediate Greek-English Lexicon (Perseus, CC BY-SA)."""
+    fp = os.path.join(src, "middle-liddell", "Perseus_text_1999.04.0058.xml")
+    if not os.path.exists(fp):
+        return {}
+    out = {}
+    raw = open(fp, encoding="utf-8").read()
+    for m in re.finditer(r'<entry key="([^"]+)"[^>]*>(.*?)</entry>', raw, re.S):
+        key = gkey(beta2uni(re.sub(r"\d+$", "", m.group(1))))
+        if key in out:
+            continue
+        trs = []
+        for t in re.findall(r"<tr[^>]*>(.*?)</tr>", m.group(2), re.S):
+            t = re.sub(r"<[^>]+>", "", t).strip(" ,;:.")
+            if t and t not in trs:
+                trs.append(t)
+            if len(trs) >= 3:
+                break
+        if trs:
+            out[key] = "; ".join(trs)
+    return out
+
+
+def write_usage(outdir, src=None):
+    """Shard data/corpus/greek_usage.json.gz into <out>/usage/G/NN.json plus usage/works.json.
+    Adds Middle Liddell glosses for each word and for the words it keeps company with."""
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "corpus", "greek_usage.json.gz")
+    if not os.path.exists(p):
+        log("Greek usage: no corpus profile yet (run build/corpus_greek.py)")
+        return
+    import gzip
+    data = json.load(gzip.open(p, "rt", encoding="utf-8"))
+    ml = middle_liddell(src) if src else {}
+    shards = defaultdict(dict)
+    for g, rec in data["words"].items():
+        rec["c"] = [[w, n, ml.get(gkey(w), "")] for w, n, *_ in rec.get("c", [])]
+        shards[int(g[1:5]) // 100][g] = rec
+    if ml:
+        # the word's own brief definition, keyed by Strong's lemma
+        for f in glob.glob(os.path.join(outdir, "dict", "G", "*.json")):
+            for g, e in json.load(open(f, encoding="utf-8")).items():
+                w = (e.get("st") or {}).get("w")
+                brief = ml.get(gkey(w)) if w else None
+                sh = int(g[1:5]) // 100
+                if brief and g in shards[sh]:
+                    shards[sh][g]["m"] = brief
+    d = os.path.join(outdir, "usage", "G")
+    os.makedirs(d, exist_ok=True)
+    total = 0
+    for ent in shards.values():
+        for g, rec in ent.items():  # one small file per word: the panel loads only the word it shows
+            fp = os.path.join(d, f"{g}.json")
+            with open(fp, "w", encoding="utf-8") as fh:
+                json.dump(rec, fh, ensure_ascii=False, separators=(",", ":"))
+            total += os.path.getsize(fp)
+    with open(os.path.join(outdir, "usage", "works.json"), "w", encoding="utf-8") as fh:
+        json.dump({"works": data["works"], "canon": data["canon"], "total": data["total"]}, fh, ensure_ascii=False, separators=(",", ":"))
+    log(f"Greek usage: {len(data['words'])} words, {total / 1e6:.1f} MB; Middle Liddell glosses: {len(ml)}")
