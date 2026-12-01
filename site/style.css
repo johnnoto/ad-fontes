@@ -517,3 +517,19 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--lapis); width:
 .comp .grk { font: 400 1rem/1.35 var(--f-grk); }
 .comp-g { color: var(--muted); font-style: italic; }
 .ml-note { margin-top: -.3rem; }
+
+/* word studies: a readable essay in the study panel */
+.essay { font: 400 calc(1rem * var(--scale))/1.62 var(--f-eng); color: var(--ink); }
+.essay h4 { font: 600 1.02rem/1.3 var(--f-ui); color: var(--rubric); margin: 1.4rem 0 .35rem; }
+.essay h4:first-child { margin-top: .2rem; }
+.essay p { margin: 0 0 .7rem; }
+.essay ul { margin: 0 0 .8rem; padding-left: 1.1rem; }
+.essay li { margin-bottom: .4rem; }
+.essay li::marker { color: var(--muted); }
+.essay i:lang(grc), .essay .grk { font-family: var(--f-grk); }
+.essay a.ext, .essay a.ref { color: var(--lapis); text-decoration: underline; text-decoration-color: var(--lapis-wash); text-underline-offset: 2px; }
+.essay a:hover { text-decoration-color: currentColor; }
+.essay-block > summary .grk { font-family: var(--f-grk); font-weight: 400; }
+.essay-lead .essay { border-left: 3px solid var(--rubric); padding-left: .8rem; }
+.essay-lead .essay p:last-child { margin-bottom: .3rem; }
+.essay b { font-weight: 700; color: var(--ink); }

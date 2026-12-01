@@ -992,6 +992,8 @@ def main():
         lexicons.write_usage(out, src)
     if latin:
         lexicons.write_latin(latin, out)
+    import essays
+    log("word studies:", essays.write(out))
     write_json(os.path.join(out, "index.json"), index)
     # the Ad Fontes Translation, from translation/adf/
     import adf

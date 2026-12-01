@@ -69,6 +69,7 @@
     const b = baseStrong(st);
     if (!b) return null;
     if (kind === "usage") return fetchJSON(`${DATA}usage/${b[0]}/${b}.json`).catch(() => null);
+    if (kind === "essay") return b[0] === "G" ? fetchJSON(`${DATA}essays/${b}.json`).catch(() => null) : null;
     const d = await fetchJSON(shard(kind, b)).catch(() => ({}));
     if (kind === "lex") return d[st] || d[b] || null;
     return d[b] || null;
@@ -698,6 +699,9 @@
         <div class="lex-def">${cleanLex(meaning)}</div>
         <p class="src-note">STEPBible brief lexicon, abridged from ${heb ? "Brown-Driver-Briggs" : "Abbott-Smith"}.</p>`;
     }
+    const es = await essayFor(ctx);
+    if (es) html += `<section class="essay-lead"><h3>The word in depth</h3><div class="essay">${es.rec.lead}</div>
+        <p class="more"><button class="linkish" data-tab-go="dict">Read the full study of ${esc(es.rec.l)}</button></p></section>`;
     const c = await lookup("conc", ctx.st);
     if (c && c.r && c.r.length) {
       html += `<h3>How it is translated</h3>${renderingsHTML(c, 6)}
@@ -896,12 +900,31 @@
     return (good.length ? good : tagged).slice(-1)[0];
   }
 
+  async function essayFor(ctx) {
+    if (!ctx.heb) {
+      const rec = await lookup("essay", ctx.st);
+      return rec && { rec, via: "" };
+    }
+    if (ctx.kind !== "word") return null;
+    const c = await lookup("conc", ctx.st);
+    const eq = (c && c.eq) || {};
+    const here = contentToken(linkedTo(ctx.v.lt, ctx.i));
+    const gst = here ? baseStrong(here[2]) : eq.lxx && eq.lxx[0] && eq.lxx[0][1];
+    const rec = gst && (await lookup("essay", gst));
+    return rec && { rec, via: "The Septuagint renders this word with " };
+  }
+
   async function dictTab(ctx) {
     const d = await lookup("dict", ctx.st);
     if (!d) return `<p class="study-hint">No dictionary entry for ${esc(ctx.st)}.</p>`;
     const parts = [];
+    const es = await essayFor(ctx);
+    if (es) parts.push(`<details class="dict essay-block" open><summary>The word in depth: <span class="grk" lang="grc">${esc(es.rec.l)}</span></summary><div class="dict-body">
+        ${es.via ? `<p class="study-hint">${es.via}<span class="grk" lang="grc">${esc(es.rec.l)}</span>. This study traces that Greek word.</p>` : ""}
+        <article class="essay">${es.rec.h}</article>
+        <p class="src-note">A synthesis written for Ad Fontes from the passages gathered below and in the lexicons: the open Greek corpus to AD 200, Liddell-Scott-Jones, the Septuagint and the Vulgate. Each Greek reference opens the passage with an English translation; each biblical reference opens it here.</p></div></details>`);
     const ages = await throughAges(ctx, d);
-    if (ages) parts.push(`<details class="dict" open><summary>Through the ages, 800 BC – AD 200</summary><div class="dict-body">${ages}</div></details>`);
+    if (ages) parts.push(`<details class="dict"${es ? "" : " open"}><summary>Through the ages, 800 BC – AD 200</summary><div class="dict-body">${ages}</div></details>`);
     const block = (title, body, open, src) => `<details class="dict"${open ? " open" : ""}><summary>${title}</summary><div class="dict-body">${body}</div>${src ? `<p class="src-note">${src}</p>` : ""}</details>`;
     if (ctx.heb) {
       if (d.bdb) parts.push(block("Brown-Driver-Briggs", d.bdb.map((b) => `<div class="entry">${b}</div>`).join(""), !ages,
