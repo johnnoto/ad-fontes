@@ -1,0 +1,40 @@
+name: Collect Jastrow entries from Sefaria
+
+# Run by hand (Actions tab > "Collect Jastrow entries from Sefaria" > Run workflow). Resumable; commits its results.
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Words to collect this run (0 = all remaining)"
+        default: "0"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: harvest
+  cancel-in-progress: false
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Get Strong's Hebrew (word list)
+        run: |
+          mkdir -p sources
+          git clone --depth 1 https://github.com/openscriptures/HebrewLexicon.git sources/HebrewLexicon
+      - name: Collect
+        run: python3 build/harvest_sefaria.py --src sources --limit "${{ github.event.inputs.limit }}"
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/sefaria/jastrow.json.gz
+          git commit -m "Jastrow entries collected from Sefaria" || echo "nothing new"
+          git pull --rebase
+          git push
