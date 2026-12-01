@@ -983,6 +983,8 @@ def main():
     write_lexicon(brief_H, "H", out)
     write_lexicon(brief_G, "G", out)
     if os.path.isdir(os.path.join(src, "HebrewLexicon")):
+        import chrono
+        chrono.write_authors(out)
         lexicons.write_dict(lexicons.build_hebrew(src), "H", out)
     if os.path.isdir(os.path.join(src, "Abbott-Smith")):
         lemmas = {k: v for k, v in forms.lemma.items() if len(k) == 5}

@@ -15,6 +15,8 @@ import unicodedata
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
+import chrono
+
 
 def log(*a):
     print(*a, file=sys.stderr, flush=True)
@@ -173,6 +175,12 @@ def build_hebrew(src):
             elif t == "usage":
                 rec["u"] = tidy(text_of(ch))
         out[key]["st"] = rec
+    # Jastrow (collected from Sefaria): rabbinic usage, dated by the sources each sense cites
+    import jastrow
+    ja = jastrow.build()
+    for h, rec in ja.items():
+        out[h].update(rec)
+    log(f"Jastrow: {len(ja)} Old Testament words")
     return out
 
 
@@ -251,12 +259,34 @@ def build_greek(src, lemmas):
         "pos": lambda el, i: f'<span class="pos">{i}</span>',
     }
     found = {}
-    files = sorted(glob.glob(os.path.join(src, "lexica", "CTS_XML_TEI", "perseus", "pdllex", "grc", "lsj", "*.xml")))
+    chron = {}
+    logeion = sorted(glob.glob(os.path.join(src, "LSJLogeion", "greatscott*.xml")))
+    if logeion:
+        # Helma Dik's corrected Logeion edition (Unicode Greek, CC BY-SA 4.0): the text is already Unicode
+        rules_lsj.update({
+            "head": lambda el, i: f'<b class="grk" lang="grc">{i}</b>',
+            "foreign": lambda el, i: f'<span class="grk" lang="grc">{i}</span>' if el.get("lang") == "grc" else f"<i>{i}</i>",
+            "quote": lambda el, i: f'<span class="grk" lang="grc">{i}</span>' if el.get("lang") == "grc" else f"<i>{i}</i>",
+            "gen": lambda el, i: f'<span class="grk" lang="grc">{i}</span>',
+            "itype": lambda el, i: f'<span class="grk" lang="grc">{i}</span>',
+            "i": lambda el, i: f"<b>{i}</b>",
+        })
+        files, entry_tag = logeion, "div2"
+        dater = chrono.learn_ids_from_files(chrono.Dater("greek_authors.tsv", chrono.GREEK_PERIODS), files,
+                                            r'<bibl n="Perseus:abo:tlg,(\d{4})[^"]*"[^>]*>\s*<author>([^<]+)</author>')
+        dater.ids = {"tlg" + k: v for k, v in dater.ids.items()}
+        dater.ids.setdefault("tlg0527", "LXX")
+    else:
+        files, entry_tag, dater = sorted(glob.glob(os.path.join(src, "lexica", "CTS_XML_TEI", "perseus", "pdllex", "grc", "lsj", "*.xml"))), "entryFree", None
     for fp in files:
         for ev, el in ET.iterparse(fp, events=("end",)):
-            if el.tag.split("}")[-1] != "entryFree":
+            if el.tag.split("}")[-1] != entry_tag:
                 continue
-            key = beta2uni(re.sub(r"\d+$", "", el.get("key") or ""))
+            if entry_tag == "div2":
+                h = el.find("head")
+                key = (h.text or "").strip() if h is not None else ""
+            else:
+                key = beta2uni(re.sub(r"\d+$", "", el.get("key") or ""))
             gs = want.get(gkey(key))
             exact = True
             if not gs:
@@ -264,7 +294,10 @@ def build_greek(src, lemmas):
                 exact = False
             if gs:
                 body = tidy(render(el, rules_lsj))
+                summary = chrono.summarize(el, dater) if dater else None
                 for g in gs:
+                    if summary and (g not in chron or (exact and not chron[g][0])):
+                        chron[g] = (exact, summary)
                     # prefer accent-exact matches; keep homographs (e.g. two entries for one word) together
                     prev = found.get(g)
                     if prev is None or (exact and not prev[0]):
@@ -274,6 +307,9 @@ def build_greek(src, lemmas):
             el.clear()
     for g, (_, bodies) in found.items():
         out[g]["lsj"] = bodies
+    for g, (_, summary) in chron.items():
+        out[g]["chr"] = summary
+    log(f"LSJ chronology: {len(chron)} words dated")
     log(f"LSJ: {len(found)} of {len(lemmas)} NT lemmas found")
     return out
 
@@ -317,6 +353,8 @@ def build_latin(src, lemmas, max_chars=6000):
     }
     out = {}
     files = sorted(glob.glob(os.path.join(src, "lexica", "CTS_XML_TEI", "perseus", "pdllex", "lat", "ls", "*.xml")))
+    dater = chrono.learn_ids_from_files(chrono.Dater("latin_authors.tsv", chrono.LATIN_PERIODS), files,
+                                        r'<bibl n="urn:cts:latinLit:((?:phi|stoa)\d{4})[^"]*"[^>]*>\s*<author>([^<]+)</author>')
     for fp in files:
         for ev, el in ET.iterparse(fp, events=("end",)):
             if el.tag.split("}")[-1] != "entryFree":
@@ -336,11 +374,14 @@ def build_latin(src, lemmas, max_chars=6000):
                     cut = body.rfind("</div>", 0, max_chars)
                     body = (body[:cut + 6] if cut > 0 else body[:max_chars]) + '<p class="src-note">Abridged; see the full entry at the Perseus Digital Library.</p>'
                 lem = want[k]
+                summary = chrono.summarize(el, dater, gloss_tags=("hi",), gloss_attr=("rend", "ital"), skip=chrono.GRAM_LA)
                 if lem in out:
                     if len(out[lem]["h"]) < 12000:
                         out[lem]["h"] += '<hr>' + body
                 else:
                     out[lem] = {"g": gloss, "h": body}
+                    if summary:
+                        out[lem]["chr"] = summary
             el.clear()
     log(f"Lewis & Short: {len(out)} of {len(want)} Vulgate lemmas found")
     return out

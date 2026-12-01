@@ -716,18 +716,146 @@
       `<li><button class="rend" data-rend="${esc(e)}" title="Show where it is translated “${esc(e)}”"><span class="r-e">${esc(e)}</span><span class="r-bar"><span style="width:${Math.max(4, Math.round((n / max) * 100))}%"></span></span><span class="r-n">${n}</span></button></li>`).join("")}</ul>`;
   }
 
+  // ---------------------------------------------------------------- the word through the ages (800 BC – AD 200)
+  let authorsP = null;
+  const authors = () => (authorsP = authorsP || fetchJSON(`${DATA}authors.json`).catch(() => ({ grc: {}, la: {} })));
+  const AGES = {
+    grc: [["A", "Archaic", "800–480 BC"], ["C", "Classical", "480–323 BC"], ["H", "Hellenistic", "323–31 BC"], ["R", "Roman", "31 BC–AD 200"], ["L", "Later", "after AD 200"]],
+    la: [["O", "Old Latin", "to 100 BC"], ["C", "Classical", "100 BC–AD 14"], ["R", "Early Empire", "AD 14–200"], ["L", "Later", "after AD 200"]],
+    he: [["B", "Bible", ""], ["T", "Early Targums", "1st–3rd c. AD"], ["M", "Mishnah and early sages", "to c. AD 250"], ["L", "Later rabbinic", "Talmuds, midrash"]],
+  };
+  function century(y) {
+    if (y == null) return "";
+    if (y <= 0) { const c = Math.floor((-y - 1) / 100) + 1; return `${ordinal(c)} c. BC`; }
+    const c = Math.floor((y - 1) / 100) + 1; return `${ordinal(c)} c. AD`;
+  }
+  const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+
+  async function agesHTML(chr, lang, title, src) {
+    if (!chr || (!chr.s || !chr.s.length) && !chr.n) return "";
+    const names = lang === "he" ? {} : (await authors())[lang] || {};
+    const shortName = (a) => {
+      const n = names[a[0]];
+      if (!n) return a[0];
+      return n[0].replace(/\s*\(.*\)$/, "").replace(/^(Homer|Gospel of \w+|Letter of \w+)\b.*$/, "$1").split(",")[0].trim();
+    };
+    const whoList = (list) => {
+      if (lang === "he") return list.slice(0, 6).map((a) => `<span class="age-au" title="${esc(a[2] || "")}">${esc(a[0])}</span>`).join(", ");
+      const seen = new Set();
+      const out = [];
+      for (const a of list) {
+        const nm = shortName(a);
+        if (seen.has(nm)) continue;
+        seen.add(nm);
+        const n = names[a[0]];
+        out.push(`<span class="age-au" title="${esc(n ? `${n[0]}, ${century(a[1])}` : a[0])}">${esc(nm)}</span>`);
+        if (out.length >= 6) break;
+      }
+      return out.join(", ");
+    };
+    const periods = AGES[lang];
+    const total = Object.values(chr.p || {}).reduce((x, y) => x + y, 0);
+    const bar = total ? `<div class="ages-bar" role="img" aria-label="Citations by period">${periods.map(([k, name, span]) => {
+      const n = (chr.p || {})[k] || 0;
+      return `<span class="ab p-${k}${n ? "" : " empty"}" style="flex-grow:${n ? Math.max(1, n) : 0.0001}" title="${esc(`${name}${span ? ` (${span})` : ""}: ${n} citation${n === 1 ? "" : "s"}`)}">${n && n / total > 0.08 ? `${esc(name)} <b>${n}</b>` : ""}</span>`;
+    }).join("")}</div>
+      <p class="ages-key">${periods.map(([k, name, span]) => `<span class="ak p-${k}">${esc(name)}${span ? ` <span>${esc(span)}</span>` : ""}</span>`).join("")}</p>` : "";
+    const first = chr.f ? (lang === "he"
+      ? `<p class="ages-first">Earliest source cited: <b>${esc(chr.f[0])}</b>${chr.f[1] && chr.f[0] !== chr.f[1] ? ` (${esc(chr.f[1])})` : ""}</p>`
+      : `<p class="ages-first">First attested: <b>${esc(chr.f[1])}</b>, ${century(chr.f[2])}</p>`) : "";
+    const row = (s) => `<li class="${s.late ? "late" : ""}"><span class="age-chip p-${periodOf(s.y, lang)}${s.y == null ? " none" : ""}">${s.y == null ? "" : lang === "he" ? esc(heStratum(s.y)) : century(s.y)}</span>
+      <span class="age-n">${esc(s.n || "")}</span> <span class="age-g">${esc(s.g)}</span>
+      ${s.a && s.a.length ? `<span class="age-a">${whoList(s.a)}</span>` : ""}</li>`;
+    const glossed = (chr.s || []).filter((s) => s.g);
+    const early = glossed.filter((s) => !s.late);
+    const late = glossed.filter((s) => s.late);
+    const head = early.slice(0, 14);
+    const more = early.slice(14);
+    return `<section class="ages lang-${lang}">
+      <h3 class="ages-title">${title}</h3>
+      ${chr.g ? `<p class="ages-gloss">${esc(chr.g)}</p>` : ""}
+      ${first}${bar}
+      ${head.length ? `<ol class="ages-senses">${head.map(row).join("")}</ol>` : ""}
+      ${more.length ? `<details class="ages-more"><summary>${more.length} more sense${more.length === 1 ? "" : "s"} before AD ${lang === "he" ? 250 : 200}</summary><ol class="ages-senses">${more.map(row).join("")}</ol></details>` : ""}
+      ${late.length ? `<details class="ages-more"><summary>${late.length} later sense${late.length === 1 ? "" : "s"} (after AD ${lang === "he" ? 250 : 200})</summary><ol class="ages-senses">${late.map(row).join("")}</ol></details>` : ""}
+      <p class="src-note">${src}</p>
+    </section>`;
+  }
+  function periodOf(y, lang) {
+    if (y == null) return "x";
+    if (lang === "he") return y <= -100 ? "B" : y <= 150 ? "T" : y <= 250 ? "M" : "L";
+    const p = AGES[lang];
+    const bounds = lang === "grc" ? [-480, -323, -31, 200] : [-100, 14, 200];
+    for (let i = 0; i < bounds.length; i++) if (y <= bounds[i]) return p[i][0];
+    return "L";
+  }
+  const heStratum = (y) => (y <= -100 ? "Bible" : y <= 150 ? "Targum" : y <= 250 ? "Tannaim" : y <= 450 ? "Yerushalmi" : "later");
+  const bdbGloss = (d) => {
+    const m = [...((d.bdb || [])[0] || "").matchAll(/<b>([^<]{2,80})<\/b>/g)].map((x) => x[1].trim()).filter(Boolean);
+    return [...new Set(m)].slice(0, 5).join("; ");
+  };
+
+  async function throughAges(ctx, d) {
+    const out = [];
+    const NOTE_G = "Senses and glosses from Liddell-Scott-Jones (Logeion edition), dated by the authors each sense cites.";
+    const NOTE_L = "Senses and glosses from Lewis and Short, dated by the authors each sense cites.";
+    const NOTE_H = "Senses from Jastrow’s <i>Dictionary of the Targumim, Talmud and Midrashic Literature</i> (1903), via Sefaria, dated by the sources each sense cites.";
+    if (ctx.heb) {
+      const bg = bdbGloss(d);
+      if (bg) out.push(`<section class="ages lang-he"><h3 class="ages-title">In the Hebrew Bible</h3><p class="ages-gloss">${esc(bg)}</p><p class="src-note">Brown-Driver-Briggs.</p></section>`);
+      if (d.jchr) out.push(await agesHTML(d.jchr, "he", "In the language of the sages", NOTE_H));
+    } else if (d.chr) {
+      out.push(await agesHTML(d.chr, "grc", "In Greek", NOTE_G));
+    }
+    if (ctx.kind === "word") {
+      const c = await lookup("conc", ctx.st);
+      const eq = (c && c.eq) || {};
+      if (ctx.heb) {
+        const here = contentToken(linkedTo(ctx.v.lt, ctx.i));
+        const gst = here ? baseStrong(here[2]) : eq.lxx && eq.lxx[0] && eq.lxx[0][1];
+        const gd = gst && (await lookup("dict", gst));
+        if (gd && gd.chr) out.push(await agesHTML(gd.chr, "grc", `The Septuagint’s word, <span class="grk" lang="grc">${esc(gd.st ? gd.st.w : gst)}</span>, in Greek`, NOTE_G));
+      } else if (eq.heb && eq.heb[0]) {
+        const hd = await lookup("dict", eq.heb[0][1]);
+        if (hd) {
+          const bg = bdbGloss(hd);
+          if (bg || hd.jchr) out.push(`<section class="ages lang-he"><h3 class="ages-title">The Hebrew behind it, <span class="heb" lang="he">${esc(hebMarks(eq.heb[0][0]))}</span></h3>${bg ? `<p class="ages-gloss">${esc(bg)}</p>` : ""}<p class="src-note">Brown-Driver-Briggs${hd.jchr ? "; Jastrow" : ""}.</p></section>`);
+        }
+      }
+      const lt = contentToken(linkedTo(ctx.v.lat, ctx.i));
+      const lem = lt ? lt[2] : eq.lat && eq.lat[0] && eq.lat[0][0];
+      const le = await latinEntry(lem);
+      if (le && le.chr) out.push(await agesHTML(le.chr, "la", `The Vulgate’s word, <i lang="la">${esc(lem)}</i>, in Latin`, NOTE_L));
+    }
+    return out.length ? `<div class="ages-wrap">${out.join("")}</div>` : "";
+  }
+
+  // among the Greek or Latin words linked to one original word, the one that carries the meaning:
+  // skip articles, prepositions and conjunctions ("ἐν ἀρχῇ" -> ἀρχή, "in principio" -> principium)
+  const FUNC_G = new Set(["G3588", "G1722", "G2532", "G1519", "G1537", "G575", "G4314", "G1909", "G1223", "G2596", "G3326", "G3844", "G5228", "G5259", "G4012", "G3754", "G1161", "G1063", "G846", "G3739"].map((x) => x.replace(/^G(\d+)$/, (m, d) => "G" + d.padStart(4, "0"))));
+  const FUNC_L = new Set(["in", "et", "ad", "de", "ex", "e", "ab", "a", "cum", "per", "super", "sub", "pro", "que", "autem", "enim", "vero", "is", "qui", "ille", "hic", "sum"]);
+  function contentToken(list) {
+    const tagged = (list || []).filter((t) => t[2]);
+    const good = tagged.filter((t) => !FUNC_G.has(baseStrong(String(t[2]))) && !FUNC_L.has(String(t[2]).toLowerCase()));
+    return (good.length ? good : tagged).slice(-1)[0];
+  }
+
   async function dictTab(ctx) {
     const d = await lookup("dict", ctx.st);
     if (!d) return `<p class="study-hint">No dictionary entry for ${esc(ctx.st)}.</p>`;
     const parts = [];
+    const ages = await throughAges(ctx, d);
+    if (ages) parts.push(`<details class="dict" open><summary>Through the ages, 800 BC – AD 200</summary><div class="dict-body">${ages}</div></details>`);
     const block = (title, body, open, src) => `<details class="dict"${open ? " open" : ""}><summary>${title}</summary><div class="dict-body">${body}</div>${src ? `<p class="src-note">${src}</p>` : ""}</details>`;
     if (ctx.heb) {
-      if (d.bdb) parts.push(block("Brown-Driver-Briggs", d.bdb.map((b) => `<div class="entry">${b}</div>`).join(""), true,
+      if (d.bdb) parts.push(block("Brown-Driver-Briggs", d.bdb.map((b) => `<div class="entry">${b}</div>`).join(""), !ages,
         "Brown, Driver and Briggs, <i>A Hebrew and English Lexicon of the Old Testament</i> (1906), via Open Scriptures."));
+      if (d.ja) parts.push(block("Jastrow, the language of the Targums, Mishnah and Talmud", d.ja.map((e) => `<div class="entry"><p class="lex-head"><span class="lex-lemma heb" lang="he">${esc(e.hw)}</span>${e.lc ? ` <span class="pos">${esc(e.lc)}</span>` : ""}${e.m ? ` <span class="pos">${esc(e.m)}</span>` : ""}</p>${e.h}</div>`).join(""), false,
+        "Marcus Jastrow, <i>A Dictionary of the Targumim, the Talmud Babli and Yerushalmi, and the Midrashic Literature</i> (1903), via Sefaria’s open lexicon."));
     } else {
-      if (d.as) parts.push(block("Abbott-Smith", d.as, true, "G. Abbott-Smith, <i>A Manual Greek Lexicon of the New Testament</i> (1922)."));
+      if (d.as) parts.push(block("Abbott-Smith", d.as, !ages, "G. Abbott-Smith, <i>A Manual Greek Lexicon of the New Testament</i> (1922)."));
       if (d.lsj) parts.push(block("Liddell-Scott-Jones, classical Greek", d.lsj.map((b) => `<div class="entry">${b}</div>`).join(""), !d.as,
-        "Liddell, Scott and Jones, <i>A Greek-English Lexicon</i> (1940), via the Perseus Digital Library. Usage from Homer onward."));
+        "Liddell, Scott and Jones, <i>A Greek-English Lexicon</i> (1940), in the Logeion edition by Helma Dik, from the Perseus Digital Library."));
     }
     if (d.st) {
       const s = d.st;
@@ -740,7 +868,7 @@
       const c = await lookup("conc", ctx.st);
       const eq = (c && c.eq) || {};
       if (ctx.heb) {
-        const here = linkedTo(ctx.v.lt, ctx.i).find((t) => t[2]);
+        const here = contentToken(linkedTo(ctx.v.lt, ctx.i));
         const gst = here ? baseStrong(here[2]) : eq.lxx && eq.lxx[0] && eq.lxx[0][1];
         const gd = gst && (await lookup("dict", gst));
         if (gd && (gd.as || gd.lsj)) {
@@ -752,7 +880,7 @@
         const hd = await lookup("dict", eq.heb[0][1]);
         if (hd && hd.bdb) parts.push(block(`The Hebrew behind it: <span class="heb">${esc(hebMarks(eq.heb[0][0]))}</span>`, hd.bdb[0], false, "Brown-Driver-Briggs."));
       }
-      const lt = linkedTo(ctx.v.lat, ctx.i).find((t) => t[2]);
+      const lt = contentToken(linkedTo(ctx.v.lat, ctx.i));
       const lem = lt ? lt[2] : eq.lat && eq.lat[0] && eq.lat[0][0];
       const le = await latinEntry(lem);
       if (le) parts.push(block(`The Vulgate’s word: <i>${esc(lem)}</i>`, le.h, false, "Lewis and Short, <i>A Latin Dictionary</i> (1879), via the Perseus Digital Library."));
@@ -901,7 +1029,8 @@
       <h2>Dictionaries and concordance</h2>
       <dl>
         <dt>Hebrew</dt><dd>Brown-Driver-Briggs (Open Scriptures, CC BY 4.0), Strong’s Hebrew Dictionary with its King James renderings, and STEPBible’s brief lexicon.</dd>
-        <dt>Greek</dt><dd>Abbott-Smith’s <i>Manual Greek Lexicon of the New Testament</i> (CC BY-SA), Liddell-Scott-Jones for classical usage from Homer onward (Perseus Digital Library, CC BY-SA 4.0), Strong’s Greek Dictionary and STEPBible’s brief lexicon.</dd>
+        <dt>Greek</dt><dd>Abbott-Smith’s <i>Manual Greek Lexicon of the New Testament</i> (CC BY-SA), Liddell-Scott-Jones for usage from Homer onward (the Logeion edition by Helma Dik, from the Perseus Digital Library, CC BY-SA 4.0), Strong’s Greek Dictionary and STEPBible’s brief lexicon.</dd>
+        <dt>The word through the ages</dt><dd>Each sense in Liddell-Scott-Jones, Lewis and Short and Jastrow is dated by the authors and sources it cites, so the Dictionaries tab can show what a word meant from Homer to AD 200. The glosses are the dictionaries’ own words; the dates are approximate. Jastrow’s <i>Dictionary of the Targumim, Talmud and Midrashic Literature</i> (1903, public domain) comes through Sefaria’s open lexicon.</dd>
         <dt>Latin</dt><dd>Lewis and Short, <i>A Latin Dictionary</i> (1879), via the Perseus Digital Library (CC BY-SA 4.0); Vulgate words are reduced to dictionary form with simplemma.</dd>
         <dt>Concordance</dt><dd>Built from the tagged texts: every occurrence of each word, where it clusters, how the Berean Standard Bible translates it each time, and, for Greek words, where they appear in the Septuagint.</dd>
       </dl>

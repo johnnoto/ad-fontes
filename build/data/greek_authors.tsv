@@ -1,0 +1,492 @@
+# Floruit of the authors LSJ cites, by LSJ abbreviation. Years: negative = BC. Approximate (to the generation).
+# Used only to place LSJ citations in time; edit freely. Lines starting with "title:" date works LSJ cites by title alone.
+# abbrev	name	from	to
+Hom.	Homer (Homeric Hymns)	-750	-550
+title:Il.	Homer, Iliad	-750	-700
+title:Od.	Homer, Odyssey	-725	-675
+title:h.Hom.	Homeric Hymns	-650	-450
+title:h.Merc.	Homeric Hymn to Hermes	-550	-500
+title:h.Cer.	Homeric Hymn to Demeter	-650	-550
+title:h.Ap.	Homeric Hymn to Apollo	-650	-520
+title:h.Ven.	Homeric Hymn to Aphrodite	-680	-620
+title:h.Pan.	Homeric Hymn to Pan	-500	-400
+title:h.Bacch.	Homeric Hymn to Dionysus	-650	-550
+Batr.	Batrachomyomachia	-400	-100
+title:Batr.	Batrachomyomachia	-400	-100
+Hes.	Hesiod	-730	-680
+Archil.	Archilochus	-680	-640
+Semon.	Semonides	-660	-620
+Tyrt.	Tyrtaeus	-650	-620
+Alcm.	Alcman	-640	-600
+Mimn.	Mimnermus	-630	-600
+Sapph.	Sappho	-620	-570
+Alc.	Alcaeus	-620	-580
+Stesich.	Stesichorus	-610	-550
+Sol.	Solon	-600	-560
+Thgn.	Theognis	-550	-480
+Ibyc.	Ibycus	-560	-520
+Anacr.	Anacreon	-560	-490
+Hippon.	Hipponax	-550	-520
+Xenoph.	Xenophanes	-570	-475
+Pythag.	Pythagoras and Pythagorean writings	-530	-300
+Pherecyd.	Pherecydes	-550	-450
+Hecat.	Hecataeus	-520	-480
+Heraclit.	Heraclitus	-510	-470
+Simon.	Simonides	-530	-468
+Pi.	Pindar	-500	-440
+B.	Bacchylides	-500	-450
+Corinn.	Corinna	-500	-400
+Parm.	Parmenides	-500	-450
+Epich.	Epicharmus	-500	-460
+A.	Aeschylus	-499	-456
+Emp.	Empedocles	-480	-430
+Anaxag.	Anaxagoras	-480	-428
+Hdt.	Herodotus	-450	-425
+Achae.	Achaeus	-450	-420
+Ion Trag.	Ion of Chios	-460	-422
+S.	Sophocles	-470	-406
+E.	Euripides	-455	-406
+Cratin.	Cratinus	-455	-422
+Crates Com.	Crates (comic)	-450	-430
+Telecl.	Teleclides	-445	-430
+Pherecr.	Pherecrates	-440	-410
+Hermipp.	Hermippus (comic)	-435	-415
+Eup.	Eupolis	-430	-411
+Pl.Com.	Plato (comic)	-425	-385
+Philyll.	Philyllius	-410	-390
+Archipp.	Archippus	-415	-400
+Amips.	Ameipsias	-425	-410
+Phryn.Com.	Phrynichus (comic)	-430	-405
+Stratt.	Strattis	-410	-380
+Ar.	Aristophanes	-427	-386
+Hellanic.	Hellanicus	-450	-400
+Th.	Thucydides	-431	-400
+Antipho	Antiphon (orator)	-430	-411
+Antipho Soph.	Antiphon the Sophist	-430	-411
+Gorg.	Gorgias	-440	-380
+Critias	Critias	-430	-403
+Democr.	Democritus	-440	-370
+Philol.	Philolaus	-440	-390
+Sophr.	Sophron	-450	-420
+Leg.Gort.	Law code of Gortyn	-480	-450
+Hp.	Hippocratic Corpus	-450	-350
+Diog.	Diogenes	-380	-325
+Socr.	Socratic writings	-420	-350
+And.	Andocides	-420	-390
+Lys.	Lysias	-410	-380
+Ctes.	Ctesias	-405	-390
+Philox.	Philoxenus	-420	-380
+Antim.	Antimachus	-420	-380
+Pl.	Plato	-399	-347
+X.	Xenophon	-400	-354
+Isoc.	Isocrates	-400	-338
+Is.	Isaeus	-390	-344
+Archyt.	Archytas	-400	-350
+Aen.Tact.	Aeneas Tacticus	-360	-350
+Aen. Tact.	Aeneas Tacticus	-360	-350
+Eudox.	Eudoxus	-380	-340
+Antiph.	Antiphanes	-385	-330
+Eub.	Eubulus (comic)	-375	-335
+Anaxandr.	Anaxandrides	-380	-345
+Ephipp.	Ephippus	-370	-340
+Amphis	Amphis	-365	-335
+Anaxil.	Anaxilas	-365	-340
+Aristopho	Aristophon	-360	-320
+Mnesim.	Mnesimachus	-360	-330
+Epicr.	Epicrates	-370	-340
+Xenarch.	Xenarchus	-350	-320
+Nicostr.Com.	Nicostratus (comic)	-350	-320
+Timocl.	Timocles	-345	-317
+Alc.Com.	Alcaeus (comic)	-390	-370
+Archestr.	Archestratus	-350	-330
+Matro	Matro	-350	-320
+Chaerem.	Chaeremon (tragic)	-360	-330
+Theopomp.Com.	Theopompus (comic)	-410	-370
+Theopomp.Hist.	Theopompus (historian)	-360	-320
+Ephor.	Ephorus	-360	-330
+Aeschin.	Aeschines	-350	-322
+D.	Demosthenes	-355	-322
+Hyp.	Hyperides	-350	-322
+Lycurg.	Lycurgus (orator)	-340	-324
+Demad.	Demades	-340	-319
+Din.	Dinarchus	-336	-292
+Arist.	Aristotle	-367	-322
+Aristox.	Aristoxenus	-340	-300
+Xenocr.	Xenocrates	-360	-314
+Heraclid.	Heraclides Ponticus	-360	-320
+Dicaearch.	Dicaearchus	-330	-300
+Diocl.	Diocles of Carystus	-350	-300
+Phan.	Phanias	-340	-300
+Palaeph.	Palaephatus	-340	-300
+Tab.Heracl.	Tables of Heraclea	-350	-300
+Thphr.	Theophrastus	-340	-287
+Alex.	Alexis	-350	-275
+Men.	Menander	-321	-291
+Philem.	Philemon	-330	-263
+Diph.	Diphilus	-330	-290
+Philippid.	Philippides	-320	-280
+Sotad.Com.	Sotades (comic)	-350	-320
+Moschio	Moschion	-350	-280
+Anaxipp.	Anaxippus	-310	-290
+Euphro	Euphron	-300	-260
+Damox.	Damoxenus	-300	-270
+Clearch.	Clearchus	-340	-280
+Duris	Duris	-320	-260
+Philoch.	Philochorus	-320	-260
+Philet.	Philitas	-320	-280
+Epicur.	Epicurus	-320	-270
+Metrod.	Metrodorus	-310	-277
+Polystr.	Polystratus	-270	-220
+Zeno Stoic.	Zeno of Citium	-310	-262
+Cleanth.Stoic.	Cleanthes	-280	-230
+Chrysipp.Stoic.	Chrysippus	-260	-206
+Chrysipp.	Chrysippus	-260	-206
+Stoic.	Early Stoics (fragments)	-300	-200
+Timo	Timon of Phlius	-300	-230
+Teles	Teles	-250	-230
+Cerc.	Cercidas	-250	-215
+Lyc.	Lycophron	-300	-250
+Tim.	Timaeus (historian)	-330	-260
+Timae.	Timaeus (historian)	-330	-260
+Satyr.	Satyrus	-250	-200
+Antig.	Antigonus of Carystus	-260	-220
+Phylarch.	Phylarchus	-250	-210
+Theoc.	Theocritus	-290	-260
+Call.	Callimachus	-290	-240
+Asclep.	Asclepiades (poet)	-300	-260
+Posidipp.	Posidippus	-290	-250
+Leon.	Leonidas of Tarentum	-300	-260
+Hedyl.	Hedylus	-290	-260
+Simm.	Simmias	-300	-270
+Herod.	Herodas	-280	-250
+Hermesian.	Hermesianax	-300	-270
+Rhian.	Rhianus	-260	-210
+Alex.Aet.	Alexander Aetolus	-300	-260
+Diph.Siph.	Diphilus of Siphnos	-300	-260
+Macho	Machon	-300	-260
+Theodorid.	Theodoridas	-250	-220
+Diosc.	Dioscorides (epigrammatist)	-250	-200
+Callix.	Callixenus	-250	-200
+Arat.	Aratus	-290	-240
+A.R.	Apollonius of Rhodes	-270	-215
+Euph.	Euphorion	-260	-200
+Euc.	Euclid	-300	-270
+Archim.	Archimedes	-260	-212
+Apollon.Perg.	Apollonius of Perga	-240	-190
+Eratosth.	Eratosthenes	-260	-194
+Erasistr.	Erasistratus	-290	-250
+Ph.Byz.	Philo of Byzantium	-250	-200
+Bito	Biton	-240	-200
+Zenod.	Zenodotus	-300	-260
+Ar.Byz.	Aristophanes of Byzantium	-240	-180
+Aristarch.	Aristarchus	-200	-145
+LXX	Septuagint	-280	-50
+Aristeas	Letter of Aristeas	-180	-100
+Ezek.	Ezekiel the Tragedian	-200	-100
+Plb.	Polybius	-180	-118
+Nic.	Nicander	-200	-130
+Mosch.	Moschus	-170	-130
+Bion	Bion	-150	-100
+Antip. Sid.	Antipater of Sidon	-170	-100
+Antip.	Antipater (epigrammatist)	-170	-10
+Agatharch.	Agatharchides	-170	-130
+Hipparch.	Hipparchus	-170	-120
+D.T.	Dionysius Thrax	-170	-90
+Demetr.Lac.	Demetrius Lacon	-150	-75
+Polem.Hist.	Polemon of Ilium	-200	-160
+Hegesand.	Hegesander	-200	-150
+Scymn.	Pseudo-Scymnus	-140	-90
+Nech.	Nechepso-Petosiris	-200	-100
+Ocell.	Ocellus Lucanus	-200	-100
+Posidon.	Posidonius	-120	-51
+Mel.	Meleager	-120	-60
+Phld.	Philodemus	-100	-35
+Apollon.Cit.	Apollonius of Citium	-90	-50
+Gem.	Geminus	-80	-30
+Ath.Mech.	Athenaeus Mechanicus	-60	-20
+Ascl.	Asclepiodotus	-100	-50
+Trypho	Tryphon	-60	-10
+Did.	Didymus	-60	10
+Parth.	Parthenius	-70	-20
+Eryc.	Erycius	-70	-30
+Zon.	Zonas	-80	-40
+Diod.	Diodorus (epigrammatist)	-50	10
+Arch.	Archias	-100	-50
+D.S.	Diodorus Siculus	-60	-30
+D.H.	Dionysius of Halicarnassus	-30	-7
+Nic.Dam.	Nicolaus of Damascus	-40	4
+Str.	Strabo	-30	24
+Crin.	Crinagoras	-45	15
+Antip. Thess.	Antipater of Thessalonica	-15	20
+Ti.Locr.	Timaeus Locrus	-50	50
+Ps.-Phoc.	Pseudo-Phocylides	-50	50
+Ph.	Philo of Alexandria	-20	50
+Apollonid.	Apollonides	0	40
+Phil.	Philippus of Thessalonica	20	60
+Antiphil.	Antiphilus	20	60
+Maec.	Maecius	20	60
+Lucill.	Lucillius	50	70
+Nicarch.	Nicarchus	50	100
+Dsc.	Dioscorides	50	70
+Androm.	Andromachus	50	70
+Ath.Med.	Athenaeus (physician)	40	80
+Agathin.	Agathinus	50	90
+Damocr.	Damocrates	40	80
+Heliod.	Heliodorus (surgeon)	50	110
+Herod.Med.	Herodotus (physician)	70	110
+Corn.	Cornutus	40	65
+Muson.	Musonius Rufus	40	90
+Erot.	Erotian	60	90
+Onos.	Onasander	50	60
+Charito	Chariton	50	110
+Peripl.M.Rubr.	Periplus of the Erythraean Sea	40	70
+title:Peripl.M.Rubr.	Periplus of the Erythraean Sea	40	70
+Anon.Lond.	Anonymus Londinensis	50	100
+Doroth.	Dorotheus of Sidon	50	80
+Ps.-Democr.	Pseudo-Democritus	1	100
+J.	Josephus	70	100
+Hero	Hero of Alexandria	50	80
+Aret.	Aretaeus	50	150
+Ruf.	Rufus of Ephesus	80	120
+Plu.	Plutarch	70	120
+Ps.-Plu.	Pseudo-Plutarch	100	250
+D.Chr.	Dio Chrysostom	70	115
+Epict.	Epictetus	90	135
+Archig.	Archigenes	90	115
+Cleom.	Cleomedes	50	200
+Theon	Theon	50	150
+Sor.	Soranus	98	138
+Nicom.	Nicomachus of Gerasa	100	150
+Theo Sm.	Theon of Smyrna	115	140
+Ptol.	Ptolemy	127	170
+Arr.	Arrian	100	160
+App.	Appian	130	165
+Marc.Sid.	Marcellus of Side	130	170
+A.D.	Apollonius Dyscolus	120	160
+Antyll.	Antyllus	120	180
+Phlegon	Phlegon	120	140
+Phleg.	Phlegon	120	140
+Polem.	Polemo	110	144
+Polem.Phgn.	Polemo, Physiognomy	110	144
+Ach.Tat.	Achilles Tatius	150	200
+Longus	Longus	150	250
+X.Eph.	Xenophon of Ephesus	100	200
+Oenom.	Oenomaus	120	140
+Max.Tyr.	Maximus of Tyre	150	190
+Aristid.	Aelius Aristides	140	180
+Luc.	Lucian	150	180
+Ps.-Luc.	Pseudo-Lucian	150	350
+Paus.	Pausanias	150	180
+Paus.Gr.	Pausanias (Atticist)	130	170
+Phryn.	Phrynichus (Atticist)	150	190
+Moer.	Moeris	150	200
+Harp.	Harpocration	130	200
+Hdn.Gr.	Herodian (grammarian)	150	190
+Heph.	Hephaestion (metrician)	150	190
+Hermog.	Hermogenes	170	200
+M.Ant.	Marcus Aurelius	160	180
+Poll.	Pollux	170	190
+Vett.Val.	Vettius Valens	150	175
+Artem.	Artemidorus	150	190
+Ant.Lib.	Antoninus Liberalis	150	200
+Polyaen.	Polyaenus	160	165
+Babr.	Babrius	100	200
+Diogenian.	Diogenianus	117	138
+Zen.	Zenobius	117	138
+Gal.	Galen	160	216
+Opp.	Oppian	170	190
+D.P.	Dionysius Periegetes	117	138
+Secund.	Secundus	117	138
+Ael.Dion.	Aelius Dionysius	117	138
+Asp.	Aspasius	100	150
+Diog.Oen.	Diogenes of Oenoanda	120	200
+Numen.	Numenius	150	180
+Phalar.	Letters of Phalaris	100	300
+Crito	Crito (physician)	100	120
+Sever.	Severus (physician)	100	200
+Cleonid.	Cleonides	100	200
+Placit.	Aetius, Placita	50	150
+Aesop.	Aesop (fable collections)	-500	200
+Philum.	Philumenus	180	250
+Alex.Aphr.	Alexander of Aphrodisias	198	215
+S.E.	Sextus Empiricus	180	220
+Ath.	Athenaeus	192	230
+Ael.	Aelian	200	235
+D.C.	Cassius Dio	200	235
+Hdn.	Herodian (historian)	230	250
+Philostr.	Philostratus	200	245
+Philostr.Jun.	Philostratus the Younger	240	300
+D.L.	Diogenes Laertius	200	250
+Alciphr.	Alciphron	200	250
+Aristid.Quint.	Aristides Quintilianus	250	350
+Men.Rh.	Menander Rhetor	270	300
+Aps.	Apsines	230	250
+Callistr.	Callistratus	300	400
+Cass.	Cassius Iatrosophista	200	300
+Ps.-Callisth.	Pseudo-Callisthenes	200	300
+Man.	Manetho, Apotelesmatica	150	300
+Hld.	Heliodorus (novelist)	220	380
+Q.S.	Quintus of Smyrna	250	380
+Plot.	Plotinus	250	270
+Porph.	Porphyry	260	305
+Longin.	Longinus	240	273
+Iamb.	Iamblichus	280	325
+Theol.Ar.	Theologumena Arithmeticae	280	330
+Zos.Alch.	Zosimus (alchemist)	290	310
+Tryph.	Triphiodorus	270	320
+Papp.	Pappus	320	340
+Paul.Al.	Paulus Alexandrinus	370	380
+Adam.	Adamantius	350	400
+Him.	Himerius	340	386
+Them.	Themistius	340	388
+Lib.	Libanius	340	393
+Jul.	Julian	355	363
+Orib.	Oribasius	350	400
+Eus.	Eusebius	300	339
+Sopat.	Sopater	300	400
+Pall.	Palladas	350	400
+Cyran.	Cyranides	300	400
+Hippiatr.	Hippiatrica	300	900
+Philagr.	Philagrius	300	400
+Max.	Maximus (astrologer)	300	400
+Nonn.	Nonnus	430	470
+Procl.	Proclus	430	485
+Syrian.	Syrianus	420	437
+Hsch.	Hesychius	450	500
+Stob.	Stobaeus	400	500
+Olymp.Alch.	Olympiodorus (alchemist)	400	500
+Heph.Astr.	Hephaestion of Thebes	380	420
+Horap.	Horapollo	450	500
+Aristaenet.	Aristaenetus	450	550
+Marin.	Marinus	470	490
+Herm.	Hermias	430	460
+Hierocl.	Hierocles	420	450
+Cyr.	Cyril (lexicon)	400	500
+Isid.	Isidore	400	450
+Eus.Mynd.	Eusebius of Myndus	400	500
+Marcellin.	Marcellinus	400	550
+Musae.	Musaeus	470	530
+Coluth.	Colluthus	490	520
+Dam.	Damascius	500	540
+Simp.	Simplicius	520	560
+Phlp.	John Philoponus	510	570
+Olymp.	Olympiodorus	520	570
+Aët.	Aetius of Amida	530	560
+Alex.Trall.	Alexander of Tralles	550	600
+Procop.	Procopius	530	560
+Procop.Gaz.	Procopius of Gaza	490	530
+Chor.	Choricius	500	540
+Lyd.	John Lydus	530	560
+Agath.	Agathias	560	582
+Paul.Sil.	Paul the Silentiary	550	580
+Maced.	Macedonius	550	580
+Just.	Justinian	530	565
+St.Byz.	Stephanus of Byzantium	530	560
+Men.Prot.	Menander Protector	570	590
+Steph.	Stephanus (physician)	600	650
+Paul.Aeg.	Paul of Aegina	625	690
+Zos.	Zosimus (historian)	490	520
+Eun.	Eunapius	370	415
+Choerob.	Choeroboscus	800	900
+Theognost.	Theognostus	800	850
+Phot.	Photius	850	893
+Suid.	Suda	950	1000
+Mich.	Michael (Byzantine)	1000	1200
+Eust.	Eustathius	1160	1195
+Eustr.	Eustratius	1100	1120
+Zonar.	Zonaras	1100	1160
+Tz.	Tzetzes	1130	1180
+Thom.Mag.	Thomas Magister	1300	1330
+title:EM	Etymologicum Magnum	1100	1150
+title:Et.Gud.	Etymologicum Gudianum	1000	1100
+title:Gp.	Geoponica	900	950
+title:AP	Greek Anthology	-650	1000
+title:APl.	Greek Anthology (Planudean)	-650	1000
+Aq.	Aquila	120	140
+Sm.	Symmachus	170	200
+Thd.	Theodotion	50	200
+Plin.	Pliny (Latin)	50	113
+Cic.	Cicero (Latin)	-80	-43
+Verg.	Vergil (Latin)	-42	-19
+Varro	Varro (Latin)	-60	-27
+Vitr.	Vitruvius (Latin)	-30	-15
+Mart.	Martial (Latin)	80	104
+Pers.	Perses	-350	-300
+Quint.	Quintilian (Latin)	70	96
+Gell.	Aulus Gellius (Latin)	160	180
+Cels.	Celsus (Latin)	20	50
+Cael.Aur.	Caelius Aurelianus (Latin)	400	450
+# New Testament books, cited by title
+title:Ev.Matt.	Gospel of Matthew	70	90
+title:Ev.Marc.	Gospel of Mark	60	75
+title:Ev.Luc.	Gospel of Luke	70	90
+title:Ev.Jo.	Gospel of John	85	100
+title:Act.Ap.	Acts of the Apostles	70	90
+title:Act. Ap.	Acts of the Apostles	70	90
+title:Ep.Rom.	Romans	55	58
+title:1 Ep.Cor.	1 Corinthians	53	55
+title:2 Ep.Cor.	2 Corinthians	55	57
+title:Ep.Gal.	Galatians	48	55
+title:Ep.Eph.	Ephesians	60	90
+title:Ep.Phil.	Philippians	55	62
+title:Ep.Col.	Colossians	60	80
+title:1 Ep.Thess.	1 Thessalonians	50	51
+title:2 Ep.Thess.	2 Thessalonians	51	80
+title:1 Ep.Ti.	1 Timothy	62	100
+title:2 Ep.Ti.	2 Timothy	64	100
+title:Ep.Tit.	Titus	62	100
+title:Ep.Hebr.	Hebrews	60	90
+title:Ep.Jac.	James	50	90
+title:1 Ep.Pet.	1 Peter	62	90
+title:2 Ep.Pet.	2 Peter	80	120
+title:1 Ep.Jo.	1 John	90	100
+title:Ep.Jud.	Jude	70	100
+title:Apoc.	Revelation	90	96
+# Documentary papyri and ostraca, by collection (most texts in each fall in this range)
+title:PCair.Zen.	Zenon papyri	-260	-240
+title:PMich.Zen.	Zenon papyri (Michigan)	-260	-240
+title:PPetr.	Petrie papyri	-260	-220
+title:PHib.	Hibeh papyri	-280	-220
+title:PRev.Laws	Revenue Laws of Ptolemy II	-259	-259
+title:PEnteux.	Enteuxeis papyri	-250	-210
+title:PMagd.	Magdola papyri	-230	-210
+title:PEleph.	Elephantine papyri	-310	-220
+title:PHal.	Halle papyri	-260	-250
+title:PLille	Lille papyri	-260	-220
+title:UPZ	Ptolemaic papyri (UPZ)	-200	-100
+title:PTeb.	Tebtunis papyri	-150	200
+title:PGrenf.	Grenfell papyri	-200	400
+title:PAmh.	Amherst papyri	-200	400
+title:PFay.	Fayum papyri	-100	300
+title:POxy.	Oxyrhynchus papyri	1	400
+title:BGU	Berlin papyri (BGU)	1	400
+title:PLond.	London papyri	-100	600
+title:PSI	Florence papyri (PSI)	-250	600
+title:PRyl.	Rylands papyri	-100	600
+title:PFlor.	Florence papyri	50	400
+title:PGiss.	Giessen papyri	100	200
+title:PGnom.	Gnomon of the Idios Logos	150	170
+title:PLips.	Leipzig papyri	200	400
+title:PStrassb.	Strasbourg papyri	50	600
+title:PHolm.	Stockholm papyrus	250	350
+title:PMasp.	Cairo Maspero papyri	530	580
+title:CPR	Rainer papyri	100	700
+title:Stud.Pal.	Studien zur Palaeographie papyri	300	700
+title:Sammelb.	Sammelbuch papyri	-250	700
+title:Ostr.	Ostraca (Wilcken)	-250	300
+title:PGen.	Geneva papyri	100	400
+title:PHamb.	Hamburg papyri	50	300
+title:PLit.Lond.	London literary papyri	-300	400
+title:PThead.	Theadelphia papyri	300	350
+title:PIand.	Giessen (Iandanae) papyri	100	400
+title:PBaden	Baden papyri	-200	400
+title:PMeyer	Meyer papyri	100	300
+title:PEdgar	Edgar (Zenon) papyri	-260	-240
+title:PCair.Preis.	Cairo Preisigke papyri	100	400
+title:PGoodsp.Cair.	Goodspeed papyri	-200	400
+title:BKT	Berlin classical texts	-300	400
+title:PPar.	Paris papyri	-200	100
+title:PRein.	Reinach papyri	-200	100
+title:Ostr.Bodl.	Bodleian ostraca	-250	300
+title:Ostr.Strassb.	Strasbourg ostraca	-100	300
+title:CPHerm.	Hermopolis papyri	200	300
