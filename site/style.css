@@ -548,3 +548,8 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--lapis); width:
 .crumb { font: 400 .95rem/1.4 var(--f-ui); margin: 0 0 1rem; }
 .crumb a { color: var(--lapis); }
 @media (max-width: 560px) { .study-list a { grid-template-columns: 1fr; gap: .1rem; } }
+
+/* Contextual English under each historical Greek quotation. */
+.quotes .q-en { display: block; margin-top: .16rem; font: 400 .94rem/1.5 var(--f-ui); color: var(--ink); }
+.quotes .q-en strong { font-weight: 700; }
+.quotes .q-en-missing { display: block; margin-top: .12rem; font: 400 .74rem/1.3 var(--f-ui); color: var(--ink); opacity: .65; }

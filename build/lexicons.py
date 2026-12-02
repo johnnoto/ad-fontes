@@ -435,6 +435,9 @@ def write_usage(outdir, src=None):
         return
     import gzip
     data = json.load(gzip.open(p, "rt", encoding="utf-8"))
+    from usage_translations import attach_translations
+    translated, total_examples = attach_translations(data)
+    log(f"Greek usage translations: {translated:,}/{total_examples:,} examples")
     ml = middle_liddell(src) if src else {}
     shards = defaultdict(dict)
     for g, rec in data["words"].items():

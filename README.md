@@ -152,3 +152,7 @@ STEPBible's amalgamated Greek NT tags every word with accents, an English gloss 
 - **Fonts:** Noto Serif Hebrew, GFS Didot, Alegreya (SIL Open Font License, via Google Fonts)
 
 Scripture tagging from STEP Bible by Tyndale House, Cambridge, licensed under CC BY 4.0.
+
+### Modern English for historical Greek examples
+
+The historical usage panel supports a contextual English line below each Greek sentence. Translations are kept separately from the licensed Greek corpus in `translation/usage/*.jsonl` and attached during the site build. The target's English equivalent is marked with paired `**` delimiters (not HTML). The build reports coverage; missing examples remain explicitly untranslated. See [the usage translation workflow](translation/usage/README.md) for exporting and translating the remaining corpus.
