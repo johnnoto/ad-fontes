@@ -9,7 +9,7 @@
   // ------------------------------------------------------------------ settings
   const DEFAULTS = {
     view: "polyglot", marks: "full", translit: false, lxx: true, latin: true, english: true,
-    tr: { ot: "adf", nt: "adf", dc: "kjv" }, size: 1,
+    tr: { ot: "adf", nt: "adf", dc: "adf" }, size: 1,
     lenses: { order: false, sup: true, you: true, aspect: true, cmd: true },
     color: "words",
     night: window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches,
@@ -411,7 +411,8 @@
     document.title = `${info.name} ${current.ch} · Ad Fontes`;
     trFallback = null;
     const tr = trChosen(section);
-    const fallbackTr = trList(section).find((t) => t[0] !== tr[0] && t[0] === "bsb") || trList(section).find((t) => t[0] !== tr[0]);
+    const preferredFallback = section === "dc" ? "cpdv" : "bsb";
+    const fallbackTr = trList(section).find((t) => t[0] !== tr[0] && t[0] === preferredFallback) || trList(section).find((t) => t[0] !== tr[0]);
     const enFor = (t) => fetchJSON(`${DATA}en/${t[0]}/${current.book}/${current.ch}.json`);
     try {
       const [ch, en] = await Promise.all([

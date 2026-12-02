@@ -1,0 +1,52 @@
+name: Check Greek usage translations and 1 Maccabees
+on:
+  pull_request:
+    paths:
+      - 'build/usage_translations.py'
+      - 'build/lexicons.py'
+      - 'site/app.js'
+      - 'translation/usage/**'
+      - 'translation/adf/1Ma/**'
+      - 'tools/test_usage_translations.py'
+      - '.github/workflows/usage-check.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m unittest discover -s tools -p test_usage_translations.py
+      - run: node --check site/app.js
+      - name: Report actual corpus coverage and verify the chapter
+        run: |
+          python3 - <<'PY'
+          import sys, gzip, json
+          sys.path.insert(0, "build")
+          from usage_translations import attach_translations, CORPUS
+          with gzip.open(CORPUS, "rt", encoding="utf-8") as f:
+              data = json.load(f)
+          n, total = attach_translations(data)
+          print(f"Translations matched: {n}/{total}")
+          PY
+          git clone -q --depth 1 https://github.com/jtauber/lxx-swete.git /tmp/lxx-swete
+          python3 - <<'PY'
+          import sys, collections, pathlib
+          sys.path.insert(0, "build")
+          from adf import parse_file
+          source = collections.Counter()
+          for line in pathlib.Path("/tmp/lxx-swete/54.1Ma.txt").read_text(encoding="utf-8").splitlines():
+              parts = line.split()
+              if len(parts) >= 2 and parts[0].startswith("54001"):
+                  source[int(parts[0][5:8])] += 1
+          chapter = parse_file("translation/adf/1Ma/1.adf")
+          assert set(source) == set(chapter), "Missing or extra verse"
+          for v, rec in chapter.items():
+              linked = {i for a in rec["a"] for i in (a if isinstance(a, list) else [a]) if i != -1}
+              assert linked == set(range(source[v])), f"Word alignment mismatch in verse {v}"
+          print(f"Verified {len(chapter)} verses and {sum(source.values())} Greek word positions")
+          PY
