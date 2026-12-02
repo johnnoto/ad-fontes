@@ -809,13 +809,21 @@
   let worksP = null;
   const usageWorks = () => (worksP = worksP || fetchJSON(`${DATA}usage/works.json`).catch(() => ({ works: {}, canon: [] })));
   const scaife = (urn, p) => `https://scaife.perseus.org/reader/${urn}:${encodeURIComponent(p)}/`;
-  function quoteHTML(text) {
+  function quoteHTML(text, full = false) {
     const words = text.split(" ");
     const at = Math.max(0, words.findIndex((w) => w.startsWith("*")));
-    const lo = Math.max(0, at - 13), hi = Math.min(words.length, at + 14);
+    const lo = full ? 0 : Math.max(0, at - 13), hi = full ? words.length : Math.min(words.length, at + 14);
     const part = words.slice(lo, hi).map((w, i) => (lo + i === at ? `<b>${esc(w.slice(1))}</b>` : esc(w))).join(" ")
       .replace(/ ([,.;·:!?])/g, "$1");
     return `${lo > 0 ? "… " : ""}${part}${hi < words.length ? " …" : ""}`;
+  }
+  // Translation files contain plain text with paired ** markers for the English equivalent.
+  // Escape every segment before adding markup; no HTML from the dataset is trusted.
+  function usageEnglishHTML(value) {
+    if (typeof value !== "string") return "";
+    const parts = value.split("**");
+    if (parts.length < 3 || parts.length % 2 !== 1) return "";
+    return parts.map((part, i) => i % 2 ? "<strong>" + esc(part) + "</strong>" : esc(part)).join("");
   }
   async function usageHTML(u) {
     if (!u || !u.a || !u.a.length) return "";
@@ -841,7 +849,8 @@
     const quote = (aid) => {
       const r = byCount.get(aid);
       return `<li><p class="q-who"><b>${esc(r[1])}</b> <span class="v-date">${century(Math.round(mid(r)))}</span></p>${u.x[aid].slice(0, 2).map((e) =>
-        `<blockquote lang="grc"><span class="grk">${quoteHTML(e[2])}</span>
+        `<blockquote><span class="grk" lang="grc">${quoteHTML(e[2], Boolean(usageEnglishHTML(e[3])))}</span>
+          ${usageEnglishHTML(e[3]) ? `<span class="q-en" lang="en">${usageEnglishHTML(e[3])}</span>` : `<span class="q-en-missing" lang="en">English translation not yet available.</span>`}
           <a class="q-ref" href="${scaife(e[0], e[1])}" target="_blank" rel="noopener" title="Read the passage with an English translation">${esc((meta.works || {})[e[0]] || "")} ${esc(e[1])}</a></blockquote>`).join("")}</li>`;
     };
     const first = order.slice(0, 12), rest = order.slice(12);
@@ -854,7 +863,7 @@
       ${comps ? `<p class="comp-head">Keeps company with</p><p class="comps">${comps}</p>` : ""}
       ${first.length ? `<ol class="quotes">${first.map(quote).join("")}</ol>` : ""}
       ${rest.length ? `<details class="ages-more"><summary>${rest.length} more voice${rest.length === 1 ? "" : "s"}</summary><ol class="quotes">${rest.map(quote).join("")}</ol></details>` : ""}
-      <p class="src-note">Counted and quoted from the Perseus and First Thousand Years of Greek texts, lemmatized by Giuseppe Celano (CC BY-SA 4.0). Word identification is automatic, so an occasional sentence may belong to a look-alike word. Each reference opens the passage with an English translation at the Scaife Viewer.</p>
+      <p class="src-note">Counted and quoted from the Perseus and First Thousand Years of Greek texts, lemmatized by Giuseppe Celano (CC BY-SA 4.0). Word identification is automatic, so an occasional sentence may belong to a look-alike word. English lines are contextual, AI-assisted study translations where available, with the selected word’s equivalent in bold. References open the source passage at the Scaife Viewer; untranslated examples remain in Greek.</p>
     </section>`;
   }
 
