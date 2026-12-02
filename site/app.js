@@ -21,13 +21,16 @@
   const saved = store.get("settings2", {});
   // v3: every English translation is linked; reset older saved translation choices to the new defaults once
   if (saved.trv !== 4) delete saved.tr;
+  // Migrate the former deuterocanonical KJV default once; subsequent explicit choices are respected.
+  if (saved.dcTrv !== 1 && saved.tr && saved.tr.dc === "kjv") saved.tr.dc = "adf";
   const settings = Object.assign({}, DEFAULTS, saved, {
     tr: Object.assign({}, DEFAULTS.tr, saved.tr || {}),
     lenses: Object.assign({}, DEFAULTS.lenses, saved.lenses || {}),
     trv: 4,
+    dcTrv: 1,
   });
   const saveSettings = () => store.set("settings2", settings);
-  if (!store.get("settings2", {}).trv) saveSettings();
+  if (saved.trv !== 4 || saved.dcTrv !== 1) saveSettings();
 
   // ------------------------------------------------------------------ state
   let index = null;
