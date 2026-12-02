@@ -94,6 +94,9 @@
   function parseHash() {
     const h = location.hash.replace(/^#\/?/, "");
     if (h === "about") return { about: true };
+    if (h === "studies") return { studies: true };
+    const sm = /^study\/(G\d{4})$/.exec(h);
+    if (sm) return { study: sm[1] };
     const [book, ch, v] = h.split("/");
     if (book && bookInfo(book)) {
       const info = bookInfo(book);
@@ -109,6 +112,8 @@
   async function route() {
     const r = parseHash();
     if (r && r.about) return renderAbout();
+    if (r && r.studies) return renderStudies();
+    if (r && r.study) return renderStudy(r.study);
     if (!r) {
       const last = store.get("last", { book: "Gen", ch: 1 });
       return go(bookInfo(last.book) ? last.book : "Gen", last.ch || 1);
@@ -922,7 +927,7 @@
     if (es) parts.push(`<details class="dict essay-block" open><summary>The word in depth: <span class="grk" lang="grc">${esc(es.rec.l)}</span></summary><div class="dict-body">
         ${es.via ? `<p class="study-hint">${es.via}<span class="grk" lang="grc">${esc(es.rec.l)}</span>. This study traces that Greek word.</p>` : ""}
         <article class="essay">${es.rec.h}</article>
-        <p class="src-note">A synthesis written for Ad Fontes from the passages gathered below and in the lexicons: the open Greek corpus to AD 200, Liddell-Scott-Jones, the Septuagint and the Vulgate. Each Greek reference opens the passage with an English translation; each biblical reference opens it here.</p></div></details>`);
+        <p class="src-note">A synthesis written for Ad Fontes from the passages gathered below and in the lexicons: the open Greek corpus to AD 200, Liddell-Scott-Jones, the Septuagint and the Vulgate. Each Greek reference opens the passage with an English translation; each biblical reference opens it here. <a href="#/studies">All word studies</a></p></div></details>`);
     const ages = await throughAges(ctx, d);
     if (ages) parts.push(`<details class="dict"${es ? "" : " open"}><summary>Through the ages, 800 BC – AD 200</summary><div class="dict-body">${ages}</div></details>`);
     const block = (title, body, open, src) => `<details class="dict"${open ? " open" : ""}><summary>${title}</summary><div class="dict-body">${body}</div>${src ? `<p class="src-note">${src}</p>` : ""}</details>`;
@@ -1072,6 +1077,44 @@
     });
   }
 
+  // ------------------------------------------------------------------ word studies
+  function pageView(label, title) {
+    closeStudy();
+    chapter = null;
+    $("#placeLabel").textContent = label;
+    document.title = `${title} · Ad Fontes`;
+    $("#chapter").className = "view-about";
+    window.scrollTo(0, 0);
+  }
+  const STUDIES_INTRO = `Some New Testament words have no good English equivalent. Each study traces one of them through Greek literature from Homer to AD 200, through the Septuagint and the Vulgate, into the New Testament and the first Christian writers. Every Greek passage cited opens with an English translation; every biblical reference opens here.`;
+  async function renderStudies() {
+    pageView("Word studies", "Word studies");
+    const list = await fetchJSON(`${DATA}essays/index.json`).catch(() => []);
+    const item = ([st, lem, title]) => {
+      const eng = title.split("—").slice(1).join("—").trim();
+      return `<li><a href="#/study/${st}"><span class="grk" lang="grc">${esc(lem)}</span><span class="st-eng">${esc(eng)}</span></a></li>`;
+    };
+    $("#chapter").innerHTML = `<article class="about studies">
+      <h1>Word studies</h1>
+      <p>${STUDIES_INTRO}</p>
+      <ul class="study-list">${list.map(item).join("")}</ul>
+      <p class="src-note">Written for Ad Fontes from the passages each study cites: the open Greek corpus to AD 200 (Perseus and First Thousand Years of Greek, lemmatized by Giuseppe Celano), Liddell-Scott-Jones, the Septuagint and the Vulgate.</p>
+    </article>`;
+  }
+  async function renderStudy(st) {
+    const rec = await fetchJSON(`${DATA}essays/${st}.json`).catch(() => null);
+    if (!rec) return renderStudies();
+    pageView("Word study", rec.l);
+    const [head, ...rest] = rec.t.split("—");
+    $("#chapter").innerHTML = `<article class="about study-page">
+      <p class="crumb"><a href="#/studies">Word studies</a></p>
+      <h1><span class="grk" lang="grc">${esc(head.trim())}</span></h1>
+      <p class="study-sub">${esc(rest.join("—").trim())}</p>
+      <div class="essay">${rec.h}</div>
+      <p class="crumb"><a href="#/studies">All word studies</a></p>
+    </article>`;
+  }
+
   // ------------------------------------------------------------------ about
   function renderAbout() {
     closeStudy();
@@ -1082,6 +1125,7 @@
     $("#chapter").innerHTML = `<article class="about">
       <h1>Ad Fontes</h1>
       <p>A Bible read in the languages it was written in, with the Greek, Latin and English beside it. Point at any Hebrew or Greek word to see what it means and which English words translate it. Select it to open its dictionaries and every place it occurs.</p>
+      <p><a href="#/studies">Word studies</a>: the New Testament’s hardest words, traced from Homer to AD 200.</p>
       <h2>Colors across four languages</h2>
       <p>Each Hebrew or Greek word has its own color, and the English, Septuagint and Latin words that translate it share that color. Every English translation is linked to the original: the Berean Standard Bible and Young’s Literal through hand-made alignments (Clear Bible), and the Catholic Public Domain Version, King James, JPS 1917 and Douay-Rheims through statistical word alignment learned from the whole Bible, as are the Septuagint and Vulgate. Statistical links are right most of the time, not always. Select any word to see its four witnesses side by side, a combined sense gathered from all four, and each language’s dictionary.</p>
       <h2>English that shows the original</h2>

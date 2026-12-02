@@ -653,6 +653,12 @@ def main():
     drc = load_csv_bible(os.path.join(edir, "DRC.csv"))
     vul = load_csv_bible(os.path.join(edir, "VulgClementine.csv"))
     cpdv = load_csv_bible(os.path.join(edir, "CPDV.csv"))
+    # the Vulgate (and the Catholic versions that follow it) number some NT verses differently
+    import versify
+    nt_vmap = versify.nt_map(kjv, drc, {b[5] for b in BOOKS if b[3] == "nt"})
+    log("NT verses numbered differently in the Vulgate:", len(nt_vmap))
+    dc_vmap = versify.book_map(kjva, drc, {b[5] for b in BOOKS if b[3] == "dc"})
+    log("Deuterocanonical verses numbered differently in the Vulgate:", len(dc_vmap))
     jps = load_sefaria_jps(src)
     jps_source = "sefaria"
     if len(jps) < 20000:
@@ -751,13 +757,17 @@ def main():
         elif section == "dc":
             for (_, c, v) in sorted(k for k in swete if k[0] == stem):
                 key = (code, c, v)
-                for tag, bible in (("kjv", kjva), ("drc", drc), ("cpdv", cpdv)):
-                    if bible.get((engname, c, v)):
-                        english[tag][key] = bible[(engname, c, v)]
+                if kjva.get((engname, c, v)):
+                    english["kjv"][key] = kjva[(engname, c, v)]
+                for tag, bible in (("drc", drc), ("cpdv", cpdv)):
+                    t = versify.lookup(bible, dc_vmap, engname, c, v)
+                    if t:
+                        english[tag][key] = t
                 rec = {"v": v, "lxx": swete[(stem, c, v)]}
                 lxx_used.setdefault((stem, c, v), key)
-                if (engname, c, v) in vul:
-                    rec["la"] = vul[(engname, c, v)]
+                la = versify.lookup(vul, dc_vmap, engname, c, v)
+                if la:
+                    rec["la"] = la
                 dc_items.append((key, rec["lxx"], rec.get("la")))
                 chapters[c].append(rec)
         else:  # nt
@@ -766,12 +776,16 @@ def main():
                 for tag in ("ylt", "bsb"):
                     if key in aligned.get(tag + "_nt", {}):
                         english[tag][key] = aligned[tag + "_nt"][key]
-                for tag, bible in (("kjv", kjv), ("ylt", ylt), ("cpdv", cpdv)):
+                for tag, bible in (("kjv", kjv), ("ylt", ylt)):
                     if key not in english[tag] and bible.get((engname, c, v)):
                         english[tag][key] = bible[(engname, c, v)]
+                cp = versify.lookup(cpdv, nt_vmap, engname, c, v)
+                if key not in english["cpdv"] and cp:
+                    english["cpdv"][key] = cp
                 rec = {"v": v, "w": [compact_word(w) for w in tagnt[key]]}
-                if (engname, c, v) in vul:
-                    rec["la"] = vul[(engname, c, v)]
+                la = versify.lookup(vul, nt_vmap, engname, c, v)
+                if la:
+                    rec["la"] = la
                 nt_items.append((key, tagnt[key], rec.get("la")))
                 chapters[c].append(rec)
 
