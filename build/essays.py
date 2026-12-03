@@ -59,9 +59,12 @@ def inline(s):
 
 
 def to_html(md):
-    out, para, items = [], [], []
+    out, para, items, quote = [], [], [], []
 
     def flush():
+        if quote:
+            out.append("<blockquote>" + "<br>".join(inline(q) for q in quote) + "</blockquote>")
+            quote.clear()
         if para:
             out.append(f"<p>{inline(' '.join(para))}</p>")
             para.clear()
@@ -73,6 +76,10 @@ def to_html(md):
         t = line.strip()
         if not t:
             flush()
+        elif t.startswith("> ") or t == ">":
+            if para or items:
+                flush()
+            quote.append(t[2:])
         elif t.startswith("## "):
             flush()
             out.append(f"<h4>{inline(t[3:])}</h4>")

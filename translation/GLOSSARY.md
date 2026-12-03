@@ -100,3 +100,24 @@ These choices were made in the first books; later books follow them.
 | גֹּאֵל הַדָּם | avenger of blood |
 | צְבָא | host, army |
 | “all around” | for סָבִיב |
+
+## 1–2 Maccabees
+
+The Greek of 1 Maccabees is a translation of a lost Hebrew original and keeps many Hebrew turns of phrase (“and it came to pass,” “sons of …,” “the face of”). Keep them where English allows; a note may point out a Hebraism when it changes the sense.
+
+| Greek | English | Notes |
+|---|---|---|
+| Ἰούδας ὁ καλούμενος Μακκαβαῖος | Judas, called Maccabeus | “Maccabeus” in narrative after the first mention. |
+| Ματταθίας, Ἰωάννης, Σίμων, Ἐλεάζαρ, Ἰωνάθαν | Mattathias, John, Simon, Eleazar, Jonathan | Familiar forms. |
+| Ἀντίοχος Ἐπιφανής | Antiochus Epiphanes | Also Demetrius, Alexander (Balas), Trypho, Seleucus, Ptolemy. |
+| γῆ Χεττιείμ | the land of Kittim | |
+| τὰ ἔθνη | the Gentiles (of non-Jewish peoples); the nations (in poetry and where peoples as such are meant) | |
+| υἱοὶ παράνομοι, ἄνδρες παράνομοι | lawless sons, lawless men | παράνομος = “lawless,” against the Law of Moses. |
+| νόμος | the Law (the Law of Moses); law (generic) | |
+| τὰ ἅγια, τὸ ἁγίασμα | the sanctuary | Both words; “the holy place” only where the inner shrine is meant. |
+| βδέλυγμα ἐρημώσεως | the abomination of desolation | Cf. Daniel 9:27; 11:31; Matthew 24:15. |
+| ἡ ἄκρα | the Citadel | The Seleucid fortress in Jerusalem. |
+| ἡ διαθήκη | the covenant | “the holy covenant.” |
+| ἐγκαινισμός | the dedication | Of the altar, 1 Maccabees 4:56–59 (cf. John 10:22). |
+| οὐρανός (for God) | Heaven, capitalized | 1 Maccabees often says “Heaven” instead of “God” (3:18, 3:50); keep it. |
+| ἀλλόφυλοι | foreigners; the Philistines (when the Philistines are meant) | |
