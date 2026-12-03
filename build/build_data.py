@@ -24,7 +24,7 @@ import os
 import re
 import sys
 import unicodedata
-from collections import OrderedDict, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from books import BOOKS, BY_CODE  # noqa: E402
@@ -694,6 +694,34 @@ def main():
                 return t, f"{c}:{v}"
         return None, None
 
+    # Swete numbers some books like the English Bible (Joel 2:28-32, Zechariah 2, Nehemiah 4, ...),
+    # others like the Hebrew. For each book, try both orders of candidates and keep the one under
+    # which no Greek verse is claimed by two Hebrew verses.
+    def lxx_cands(code, key, eng_first):
+        hc, hv = key[1], key[2]
+        g = h2g.get(key)
+        tv = [(g[1], g[2])] if g and g[0] == lxx_book_of_tvtms.get(code, code) else []
+        en = [r for r in tahot[key]["eng"] if r[1] > 0]
+        return (en + tv if eng_first else tv + en) + [(hc, hv)]
+
+    lxx_order = {}
+    for code, _n, _o, section, stem, _e, _s in BOOKS:
+        if section != "ot":
+            continue
+        keys = [k for k in tahot if k[0] == code]
+        scores = []
+        for eng_first in (False, True):
+            used = Counter()
+            for key in keys:
+                for (c, v) in lxx_cands(code, key, eng_first):
+                    if (stem, c, v) in swete:
+                        used[(c, v)] += 1
+                        break
+            scores.append(sum(n - 1 for n in used.values() if n > 1))
+        lxx_order[code] = scores[1] < scores[0]
+        if scores[1] < scores[0]:
+            log(f"LXX {code}: English-style numbering ({scores[0]} -> {scores[1]} double claims)")
+
     english = defaultdict(dict)       # translation id -> {(code, c, v): text or {"t","a"}}
     all_chapters = {}                 # code -> {c: [verses]}
     ot_items, nt_items, dc_items = [], [], []
@@ -707,12 +735,7 @@ def main():
                 key = (code, hc, hv)
                 rec = tahot[key]
                 engrefs = rec["eng"]
-                cands = []
-                g = h2g.get(key)
-                if g and g[0] == lxx_book_of_tvtms.get(code, code):
-                    cands.append((g[1], g[2]))
-                cands += [r for r in engrefs if r[1] > 0]
-                cands.append((hc, hv))
+                cands = lxx_cands(code, key, lxx_order.get(code, False))
                 lxx, lxxref = lxx_lookup(code, cands)
                 lcands = []
                 lm = h2l.get(key)
