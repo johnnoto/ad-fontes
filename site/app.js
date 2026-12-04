@@ -231,6 +231,16 @@
   }
   const COLORS = 10;
   const firstLink = (a) => (a === -1 || a == null ? -1 : Array.isArray(a) ? a[0] : a);
+  // A phrase linked to several original words takes the color of its main word, not of an article
+  // or the Hebrew object marker in front of it ("the land" = τῆς γῆς is colored like γῆς).
+  const WEAK = /(^|\{)(G3588|H0853)\b/;
+  function headLink(vnum, idx) {
+    if (idx.length < 2 || !chapter) return idx[0];
+    const v = chapter.verses.find((x) => x.v === +vnum);
+    if (!v) return idx[0];
+    const strongOf = (i) => (v.w ? v.w[i] && v.w[i][3] : v.lt && v.lt[i] && v.lt[i][2]) || "";
+    return idx.find((i) => !WEAK.test(strongOf(i))) ?? idx[0];
+  }
   const linksOf = (a) => (a === -1 || a == null ? "" : Array.isArray(a) ? a.join(" ") : String(a));
   const kCls = (i) => (settings.color === "words" && i != null && i >= 0 ? ` k${i % COLORS}` : "");
   const COLOR_MODES = [["words", "Each word", "Every Hebrew or Greek word has its own color; its English, Septuagint and Latin words share it."],
@@ -306,7 +316,7 @@
       if (n.divine && /^(LORD|GOD|Jehovah|Yahweh)$/i.test(word)) { cls.push("divine"); tips.push("the divine name, יהוה"); }
     }
     if (th != null && !FUNCTION_WORD.test(word.replace(/[^\w’'-]/g, ""))) cls.push("th" + th);
-    if (idx.length) cls.push(kCls(idx[0]).trim());
+    if (idx.length) cls.push(kCls(headLink(vnum, idx)).trim());
     return { cls: [...new Set(cls)].join(" "), tip: [...new Set(tips)].join("; ") };
   }
 
@@ -350,17 +360,17 @@
   }
 
   // Septuagint and Vulgate tokens, linked to the original words (statistical alignment)
-  function xHTML(tokens, kind) {
+  function xHTML(tokens, kind, vnum) {
     if (!tokens) return "";
     return tokens.map((t) => {
       const [text, a, meta] = t;
       const l = linksOf(a);
       const m = meta ? (kind === "lat" ? ` data-lem="${esc(meta)}"` : ` data-st="${esc(meta)}"`) : "";
-      return `<span class="x${kCls(firstLink(a))}"${l ? ` data-a="${l}"` : ""}${m}>${esc(text)}</span>`;
+      return `<span class="x${kCls(Array.isArray(a) && vnum != null ? headLink(vnum, a) : firstLink(a))}"${l ? ` data-a="${l}"` : ""}${m}>${esc(text)}</span>`;
     }).join(" ");
   }
-  const lxxHTML = (v) => xHTML(v.lt, "lxx");
-  const latHTML = (v) => xHTML(v.lat, "lat");
+  const lxxHTML = (v) => xHTML(v.lt, "lxx", v.v);
+  const latHTML = (v) => xHTML(v.lat, "lat", v.v);
 
   function vnumHTML(v) {
     const alt = v.er && v.er !== "title" ? `<span class="alt">Eng ${esc(v.er)}</span>` : "";
