@@ -95,7 +95,18 @@ def clean_example(t):
     return t
 
 
-def clean_title(t):
+# Works whose title in the corpus is wrong or unhelpful, by URN prefix.
+TITLE_FIX = {
+    "tlg0527.tlg012.": "Regnorum ii (Samuelis ii in textu Masoretico)",
+    "tlg0527.tlg030.": "Sirach (Ecclesiasticus)",
+}
+
+
+def clean_title(t, urn=""):
+    for k, v in TITLE_FIX.items():
+        if k in urn:
+            return v
+    t = re.sub(r"^\s*Machine readable text\s*", "", t)
     t = re.sub(r"\s*\((Greek|greek)\).*$", "", t)
     t = re.sub(r"\s*Machine readable text\s*$", "", t)
     return t.strip(" .") or t
@@ -144,7 +155,7 @@ def main():
         mid = (d[1] + d[2]) // 2 if d else None
         in_window = mid is not None and mid <= CUTOFF
         urn = f"urn:cts:greekLit:{aid}.{wid}.{ed}"
-        works[urn] = clean_title(title)
+        works[urn] = clean_title(title, urn)
         for sm in SENT.finditer(raw):
             toks = []
             for tm in TOK.finditer(sm.group(1)):
