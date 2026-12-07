@@ -6,7 +6,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
-from usage_translations import attach_translations, load_translations, missing_examples
+from corpus_greek import TOK
+from usage_translations import attach_translations, load_translations, missing_examples, restored_quote
 
 
 class UsageTranslationsTest(unittest.TestCase):
@@ -25,6 +26,28 @@ class UsageTranslationsTest(unittest.TestCase):
             self.assertEqual(attach_translations(data, directory), (1, 3))
             self.assertEqual(data["words"]["G4970"]["x"]["a"][0][3], row["english"])
             self.assertEqual(len(list(missing_examples(data, directory))), 2)
+
+    def test_self_closing_lemma_preserves_next_word(self):
+        xml = ('<t p="11.86" o="l"><f>τὴν</f><l i="1"/></t>'
+               '<t p="11.86" o="n"><f>ζωὴν</f><l i="2"><l1>ζωή</l1></l></t>')
+        self.assertEqual([(m[3], m[4]) for m in TOK.finditer(xml)],
+                         [("τὴν", None), ("ζωὴν", "<l1>ζωή</l1>")])
+
+    def test_restored_homer_targets_in_reader_and_export(self):
+        urn = "urn:cts:greekLit:tlg0012.tlg002.perseus-grc2"
+        old = ("ἦλθε δʼ ἐπὶ ψυχὴ μητρὸς κατατεθνηυίης , Αὐτολύκου θυγάτηρ "
+               "μεγαλήτορος , *τὴν κατέλειπον ἰὼν εἰς Ἴλιον ἱρήν .")
+        ref, greek = restored_quote(urn, "11.86", old)
+        self.assertIn("Ἀντίκλεια , τὴν *ζωὴν", greek)
+        self.assertEqual(restored_quote(urn, ref, greek), (ref, greek))
+        data = {"works": {urn: "Odyssey"}, "words": {"G2222": {"x": {
+            "tlg0012": [[urn, "11.86", old]]}}}}
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertEqual(next(missing_examples(data, empty))["greek"], greek)
+        self.assertEqual(attach_translations(data), (1, 1))
+        row = data["words"]["G2222"]["x"]["tlg0012"][0]
+        self.assertEqual(row[2], greek)
+        self.assertIn("**alive**", row[3])
 
     def test_invalid_emphasis(self):
         with tempfile.TemporaryDirectory() as directory:

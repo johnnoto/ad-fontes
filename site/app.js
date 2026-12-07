@@ -864,7 +864,7 @@
       const r = byCount.get(aid);
       return `<li><p class="q-who"><b>${esc(r[1])}</b> <span class="v-date">${century(Math.round(mid(r)))}</span></p>${u.x[aid].slice(0, 2).map((e) =>
         `<blockquote><span class="grk" lang="grc">${quoteHTML(e[2], Boolean(usageEnglishHTML(e[3])))}</span>
-          ${usageEnglishHTML(e[3]) ? `<span class="q-en" lang="en">${usageEnglishHTML(e[3])}</span>` : `<span class="q-en-missing" lang="en">English translation not yet available.</span>`}
+          ${usageEnglishHTML(e[3]) ? `<span class="q-en" lang="en">${usageEnglishHTML(e[3])}</span>${e[4] ? `<span class="src-note"><a href="${esc(scaife("urn:cts:greekLit:" + e[4][0], e[1]))}" target="_blank" rel="noopener">${esc(e[4][1])}, Perseus Digital Library</a></span>` : ""}` : `<span class="q-en-missing" lang="en">English translation not yet available.</span>`}
           <a class="q-ref" href="${scaife(e[0], e[1])}" target="_blank" rel="noopener" title="Read the passage with an English translation">${esc((meta.works || {})[e[0]] || "")} ${esc(e[1])}</a></blockquote>`).join("")}</li>`;
     };
     const first = order.slice(0, 12), rest = order.slice(12);
@@ -877,7 +877,7 @@
       ${comps ? `<p class="comp-head">Keeps company with</p><p class="comps">${comps}</p>` : ""}
       ${first.length ? `<ol class="quotes">${first.map(quote).join("")}</ol>` : ""}
       ${rest.length ? `<details class="ages-more"><summary>${rest.length} more voice${rest.length === 1 ? "" : "s"}</summary><ol class="quotes">${rest.map(quote).join("")}</ol></details>` : ""}
-      <p class="src-note">Counted and quoted from the Perseus and First Thousand Years of Greek texts, lemmatized by Giuseppe Celano (CC BY-SA 4.0). Word identification is automatic, so an occasional sentence may belong to a look-alike word. English lines are contextual, AI-assisted study translations where available, with the selected word’s equivalent in bold. References open the source passage at the Scaife Viewer; untranslated examples remain in Greek.</p>
+      <p class="src-note">Counted and quoted from the Perseus and First Thousand Years of Greek texts, lemmatized by Giuseppe Celano (CC BY-SA 4.0). Word identification is automatic, so an occasional sentence may belong to a look-alike word. English lines are original AI-assisted study translations or credited published translations from the <a href="https://www.perseus.tufts.edu/">Perseus Digital Library</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>). Bold marks the selected word’s equivalent. Published lines are matched automatically. References open the source passage at the Scaife Viewer; untranslated examples remain in Greek.</p>
     </section>`;
   }
 

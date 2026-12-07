@@ -32,7 +32,7 @@ from lexicons import gkey  # noqa: E402
 OUT = os.path.join(HERE, "..", "data", "corpus", "greek_usage.json.gz")
 CUTOFF = 200
 SENT = re.compile(r'<s n="[^"]*">(.*?)</s>', re.S)
-TOK = re.compile(r'<t p="([^"]*)"(?:[^>]*? o="([^"]*)")?[^>]*>\s*<f>([^<]*)</f>\s*(?:<l [^>]*>(.*?)</l>)?', re.S)
+TOK = re.compile(r'<t p="([^"]*)"(?:[^>]*? o="([^"]*)")?[^>]*>\s*<f>([^<]*)</f>\s*(?:<l\b[^>]*(?<!/)>(.*?)</l>)?', re.S)
 LEM = re.compile(r'<l[12](?: o="([^"]*)")?>([^<]+)</l[12]>')
 HEAD = re.compile(r'text-cts="urn:cts:greekLit:([a-z0-9]+)\.([a-z0-9]+)\.([^"]+)" author="([^"]*)" title="([^"]*)"')
 

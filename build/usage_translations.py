@@ -1,6 +1,8 @@
 """Attach contextual English translations to corpus examples without modifying the Greek data."""
 import argparse
 import gzip
+import hashlib
+from functools import lru_cache
 import json
 import re
 import unicodedata
@@ -23,11 +25,36 @@ def key(record):
 
 
 DROP = object()
+REPAIRS = CORPUS.parent / "quote_repairs"
+
+
+@lru_cache(maxsize=16)
+def repair_shard(prefix):
+    with gzip.open(REPAIRS / (prefix + ".json.gz"), "rt", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def restored_quote(urn, ref, greek):
+    """Restore lost XML tokens only when the edition, reference and marked text all match."""
+    digest = hashlib.sha256("\0".join((urn, str(ref), greek)).encode()).hexdigest()[:32]
+    repair = repair_shard(digest[0]).get(digest)
+    if repair is None:
+        return ref, greek
+    new_ref, edits = repair
+    words = greek.split()
+    for start, end, replacement in reversed(edits):
+        words[start:end] = replacement.split()
+    return new_ref or ref, " ".join(words)
 
 
 def load_translations(directory=TRANSLATIONS):
     entries = {}
-    for path in sorted(Path(directory).glob("*.jsonl")):
+    directory = Path(directory)
+    published = directory / "published"
+    edition_file = published / "editions.json"
+    credits = json.loads(edition_file.read_text(encoding="utf-8")) if edition_file.exists() else {}
+    # A fresh study translation takes precedence over an older published rendering.
+    for path in [*sorted(published.glob("*.jsonl")), *sorted(directory.glob("*.jsonl"))]:
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
                 continue
@@ -44,9 +71,20 @@ def load_translations(directory=TRANSLATIONS):
                     or not r["english"].strip()):
                 raise ValueError(f"{path}:{n}: invalid target alignment")
             k = key(r)
-            if k in entries and entries[k] != r["english"]:
+            credit = None
+            if path.parent == published:
+                ed = r["edition"]
+                work = r["urn"].split(":")[-1].rsplit(".", 1)[0]
+                if (ed != path.stem or ed not in credits or not re.fullmatch(
+                        re.escape(work) + r"\.perseus-eng[0-9]+", ed)):
+                    raise ValueError(f"{path}:{n}: wrong English edition")
+                credit = (ed, credits[ed])
+            value = (r["english"], credit)
+            previous = entries.get(k)
+            if previous is not None and previous != value and (
+                    previous is DROP or previous[1] is None or credit is not None):
                 raise ValueError(f"{path}:{n}: conflicting translation")
-            entries[k] = r["english"]
+            entries[k] = value
     return entries
 
 
@@ -55,6 +93,19 @@ def lookup_translation(entries, urn, title, ref, greek):
     # permitted with the same reference, full sentence and marked occurrence.
     tokens = greek_key(greek)
     return entries.get((urn, str(ref), tokens)) or entries.get((title, str(ref), tokens))
+
+
+def resolve_example(entries, urn, title, ref, greek):
+    new_ref, new_greek = restored_quote(urn, ref, greek)
+    current = lookup_translation(entries, urn, title, new_ref, new_greek)
+    if (new_ref, new_greek) != (ref, greek) and (
+            current is None or (current is not DROP and current[1] is not None)):
+        # A study translation submitted against the archived text still belongs
+        # with that exact Greek until a translator reviews the restored sentence.
+        prior = lookup_translation(entries, urn, title, ref, greek)
+        if prior is DROP or (prior and prior[1] is None):
+            return ref, greek, prior
+    return new_ref, new_greek, current
 
 
 def attach_translations(data, directory=TRANSLATIONS):
@@ -66,12 +117,16 @@ def attach_translations(data, directory=TRANSLATIONS):
             kept = []
             for example in x[aid]:
                 urn, ref, greek = example[:3]
-                english = lookup_translation(entries, urn, data["works"].get(urn, ""), ref, greek)
+                ref, greek, english = resolve_example(entries, urn, data["works"].get(urn, ""), ref, greek)
+                example = [urn, ref, greek]
                 if english is DROP:
                     continue
                 total += 1
                 if english:
-                    example = [urn, ref, greek, english]
+                    line, credit = english
+                    example.append(line)
+                    if credit:
+                        example.append(credit)
                     translated += 1
                 kept.append(example)
             if kept:
@@ -90,10 +145,11 @@ def missing_examples(data, directory=TRANSLATIONS, strong=None):
         for examples in record.get("x", {}).values():
             for urn, ref, greek, *_ in examples:
                 title = data["works"].get(urn, "")
+                ref, greek, english = resolve_example(entries, urn, title, ref, greek)
                 r = {"strong": code, "urn": urn, "title": title,
                      "ref": ref, "greek": greek}
                 k = key(r)
-                if k in seen or lookup_translation(entries, urn, title, ref, greek):
+                if k in seen or english:
                     continue
                 seen.add(k)
                 yield r
