@@ -22,6 +22,9 @@ def key(record):
             str(record["ref"]), greek_key(record["greek"]))
 
 
+DROP = object()
+
+
 def load_translations(directory=TRANSLATIONS):
     entries = {}
     for path in sorted(Path(directory).glob("*.jsonl")):
@@ -29,6 +32,11 @@ def load_translations(directory=TRANSLATIONS):
             if not line.strip():
                 continue
             r = json.loads(line)
+            if r.get("drop"):
+                # A corpus line that is not a usable example of the word
+                # (mis-lemmatized, garbled, or missing the word itself).
+                entries[key(r)] = DROP
+                continue
             parts = r["english"].split("**")
             if (len(parts) < 3 or len(parts) % 2 != 1
                     or not all(p.strip() for p in parts[1::2])
@@ -53,14 +61,23 @@ def attach_translations(data, directory=TRANSLATIONS):
     entries = load_translations(directory)
     translated = total = 0
     for record in data["words"].values():
-        for examples in record.get("x", {}).values():
-            for i, example in enumerate(examples):
+        x = record.get("x", {})
+        for aid in list(x):
+            kept = []
+            for example in x[aid]:
                 urn, ref, greek = example[:3]
                 english = lookup_translation(entries, urn, data["works"].get(urn, ""), ref, greek)
+                if english is DROP:
+                    continue
                 total += 1
                 if english:
-                    examples[i] = [urn, ref, greek, english]
+                    example = [urn, ref, greek, english]
                     translated += 1
+                kept.append(example)
+            if kept:
+                x[aid] = kept
+            else:
+                del x[aid]
     return translated, total
 
 

@@ -19,3 +19,7 @@ Each original quotation is retained. A modern English study translation appears 
 5. Repeat the export until no missing examples remain. Check coverage and review ambiguous quotations before publishing. No external API, API key, or browser-side machine translation is needed.
 
 The initial seed was transcribed from the project's screenshot rather than extracted from the compressed corpus, so exact matching and coverage must be confirmed in a complete build. Title/reference matching is accepted for this seed only when the entire marked Greek token sequence matches. All subsequent batches should preserve the URN supplied by the export.
+
+## Dropping bad examples
+
+Some corpus lines are not usable examples: the lemmatizer marked the wrong word, the line is garbled, or a homonym (a place name) was caught. Write such a line with `"drop": true` instead of `english`, keeping the other fields, and the build leaves it out of the dictionary.

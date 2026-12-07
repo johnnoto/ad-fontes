@@ -78,6 +78,23 @@ def lemma_of(lblock, pos):
     return next(iter(agree))
 
 
+def clean_example(t):
+    """Return a readable sentence, or None if the line is a critical apparatus, not text."""
+    if '|' in t and re.search(r'[A-Za-z]',t): return None
+    t=t.replace('|',' ')
+    toks=t.split()
+    latin=[w for w in toks if re.search(r'[A-Za-z]',w.lstrip('*'))]
+    if latin and not all(re.fullmatch(r'\(?\*?[A-Z][a-z]{0,4}\.?\)?',w) for w in latin): return None
+    t=re.sub(r'&lt;|&gt;|[\[\]{}⟨⟩<>]','',t)
+    t=re.sub(r'\(\s*[A-Z][a-z]{0,4}\s*\.?\s*\)','',t)       # (Mon .) source sigla
+    t=re.sub(r'(^|\s)\d+(?=\s|$)',' ',t)                     # section numbers
+    t=re.sub(r'(?<=[^\W\d_])\d+|\d+(?=[^\W\d_])','',t)         # numbers glued to words
+    t=t.replace('ϲ','σ').replace('Ϲ','Σ')
+    t=re.sub(r'\s+',' ',t).strip()
+    if '*' not in t or re.search(r'[A-Za-z\d]',t): return None
+    return t
+
+
 def clean_title(t):
     t = re.sub(r"\s*\((Greek|greek)\).*$", "", t)
     t = re.sub(r"\s*Machine readable text\s*$", "", t)
@@ -179,7 +196,8 @@ def main():
                         text = []
                         for j, o in enumerate(toks):
                             text.append(("*" if j == i else "") + o[1])
-                        bucket[ex] = [urn, t[0], " ".join(text)]
+                        sent = clean_example(" ".join(text))
+                        bucket[ex] = [urn, t[0], sent] if sent else None
         if n % 50 == 0:
             print(f"{n}/{len(files)} files, {total:,} words to AD 200", flush=True)
 
