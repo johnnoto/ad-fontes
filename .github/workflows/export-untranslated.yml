@@ -1,0 +1,187 @@
+name: Export untranslated Greek usage
+on:
+  push:
+    branches:
+      - 'automation-corpus-export-20261209-2342'
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install free statistical aligner
+        run: python3 -m pip install -q eflomal nltk
+      - name: Build mutually aligned licensed batch
+        run: |
+          git clone -q --depth 1 https://github.com/kevinkrahn/ancient-greek-datasets.git /tmp/parallel
+          git clone -q --depth 1 https://github.com/openscriptures/strongs.git /tmp/strongs
+          python3 build/usage_translations.py --limit 75000 > /tmp/pending.jsonl
+          python3 - <<'PY'
+          import collections,json,pathlib,re,unicodedata
+          ROOT=pathlib.Path(".");PUB=ROOT/"translation/usage/published"
+          PAIRS=list(pathlib.Path("/tmp/parallel").glob("translation_pairs_*.txt"))
+          def words(s): return re.findall(r"[^\W_]+",unicodedata.normalize("NFC",s),re.UNICODE)
+          def gform(s):
+              s=unicodedata.normalize("NFD",s.lower().replace("ς","σ"))
+              return "".join(c for c in s if not unicodedata.combining(c))
+          def gnorm(s): return tuple(gform(x) for x in words(s.replace("*","")))
+          def etoks(s): return [m.group(0).lower().replace("’","'") for m in re.finditer(r"[A-Za-z]+(?:['’][A-Za-z]+)?",s)]
+          def enorm(s): return tuple(etoks(s))
+          pending=[json.loads(x) for x in pathlib.Path("/tmp/pending.jsonl").read_text(encoding="utf-8").splitlines()]
+          by_norm=collections.defaultdict(list)
+          for p in PUB.glob("*.jsonl"):
+              ed=p.stem
+              for line in p.read_text(encoding="utf-8").splitlines():
+                  if not line.strip():continue
+                  r=json.loads(line);by_norm[gnorm(r["greek"])].append((ed,enorm(r["english"].replace("**",""))))
+          needed=set(by_norm);needed.update(gnorm(r["greek"]) for r in pending)
+          found=collections.defaultdict(set)
+          for p in PAIRS:
+              with p.open(encoding="utf-8") as h:
+                  for line in h:
+                      try:g,e=line.rstrip("\n").split("\t",1)
+                      except ValueError:continue
+                      k=gnorm(g)
+                      if k in needed and e.strip():found[k].add(e.strip())
+          agree=collections.defaultdict(lambda:[0,0])
+          for k,rows in by_norm.items():
+              ens=found.get(k,set())
+              if len(ens)!=1:continue
+              pe=enorm(next(iter(ens)))
+              for ed,ee in rows:agree[ed][0]+=1;agree[ed][1]+=(pe==ee)
+          good={}
+          for ed,(n,yes) in agree.items():
+              if yes>=5 and yes/n>=.95:
+                  work=ed.split(".perseus-eng")[0];score=(yes/n,yes)
+                  if work not in good or score>good[work][0]:good[work]=(score,ed)
+          bad={"thou","thee","thy","thine","hath","doth","shalt","wilt","unto","ye","hither","whither","wherein","thereof"}
+          cand=[]
+          for r in pending:
+              work=r["urn"].split(":")[-1].rsplit(".",1)[0]
+              if work.startswith(("tlg0527.","tlg0031.")) or work not in good:continue
+              ens=found.get(gnorm(r["greek"]),set())
+              if len(ens)!=1 or r["greek"].count("*")!=1:continue
+              if any(x in r["greek"] for x in "[]<>…†"):continue
+              m=re.search(r"\*([^\W_]+)",r["greek"],re.UNICODE)
+              if not m:continue
+              eng=next(iter(ens))
+              if set(enorm(eng))&bad:continue
+              before=r["greek"][:m.start()]
+              tidx=len(words(before))
+              if tidx>=len(gnorm(r["greek"])):continue
+              q=dict(r);q["_edition"]=good[work][1];q["_eng"]=eng;q["_tidx"]=tidx
+              cand.append(q)
+          keyrows=collections.defaultdict(list)
+          for i,r in enumerate(cand):keyrows[(gnorm(r["greek"]),enorm(r["_eng"]))].append(i)
+          line_for={};src=open("/tmp/src","w",encoding="utf-8");trg=open("/tmp/trg","w",encoding="utf-8")
+          n=0
+          for p in PAIRS:
+              with p.open(encoding="utf-8") as h:
+                  for line in h:
+                      try:g,e=line.rstrip("\n").split("\t",1)
+                      except ValueError:continue
+                      gs=list(gnorm(g));es=etoks(e)
+                      if not gs or not es:continue
+                      k=(tuple(gs),tuple(es))
+                      if k in keyrows and k not in line_for:line_for[k]=n
+                      src.write(" ".join(gs)+"\n");trg.write(" ".join(es)+"\n");n+=1
+          src.close();trg.close()
+          pathlib.Path("/tmp/candidates.json").write_text(json.dumps({"rows":cand,"line_for":[[list(k[0]),list(k[1]),v] for k,v in line_for.items()]},ensure_ascii=False),encoding="utf-8")
+          print(json.dumps({"parallel_sentences":n,"candidates":len(cand),"located":len(line_for),"qualified_editions":len(good)}))
+          PY
+          eflomal-align -s /tmp/src -t /tmp/trg --model 3 -f /tmp/fwd -r /tmp/rev
+          python3 - <<'PY'
+          import collections,gzip,json,pathlib,re,subprocess,sys,unicodedata,xml.etree.ElementTree as ET
+          import nltk
+          nltk.download("wordnet",quiet=True)
+          from nltk.corpus import wordnet as wn
+          from nltk.stem import PorterStemmer
+          ROOT=pathlib.Path(".");PUB=ROOT/"translation/usage/published"
+          def words(s):return re.findall(r"[^\W_]+",unicodedata.normalize("NFC",s),re.UNICODE)
+          def gform(s):
+              s=unicodedata.normalize("NFD",s.lower().replace("ς","σ"))
+              return "".join(c for c in s if not unicodedata.combining(c))
+          def gnorm(s):return tuple(gform(x) for x in words(s.replace("*","")))
+          def etoks(s):return tuple(m.group(0).lower().replace("’","'") for m in re.finditer(r"[A-Za-z]+(?:['’][A-Za-z]+)?",s))
+          stemmer=PorterStemmer()
+          lex={}
+          root=ET.parse("/tmp/strongs/greek/StrongsGreekDictionaryXML_1.4/strongsgreek.xml").getroot()
+          for ent in root.iter("entry"):
+              try:code="G%04d"%int(ent.get("strongs"))
+              except (TypeError,ValueError):continue
+              text=" ".join("".join(ch.itertext()) for ch in ent if ch.tag in ("strongs_def","kjv_def"))
+              lex[code]={x.lower() for x in re.findall(r"[A-Za-z]+",text)}
+          function={"a","an","the","to","of","in","on","at","by","for","from","with","without","and","or","but","if","not","no","i","me","my","mine","you","your","yours","he","him","his","she","her","hers","it","its","we","us","our","ours","they","them","their","theirs","who","whom","which","what","that","this","these","those","as","so","than"}
+          def related(code,phrase):
+              gloss=lex.get(code,set())
+              low=phrase.lower().strip()
+              if low in {"is","are","was","were","be","been","being"} and code not in {"G1510","G1096","G5225"}:return False
+              pts={x.lower().replace("’","'") for x in re.findall(r"[A-Za-z]+(?:['’][A-Za-z]+)?",phrase)}
+              if not gloss or not pts:return False
+              exact=pts&gloss
+              if exact and (any(x not in function for x in exact) or not any(g not in function for g in gloss)):return True
+              for p in pts:
+                  if p in function:continue
+                  ps=stemmer.stem(p)
+                  for g in gloss:
+                      if g in function:continue
+                      if ps==stemmer.stem(g):return True
+                      for a in wn.synsets(p)[:6]:
+                          for b in wn.synsets(g)[:6]:
+                              if a.pos()!=b.pos():continue
+                              sim=a.wup_similarity(b)
+                              if sim is not None and sim>=.88:return True
+              return False
+          data=json.loads(pathlib.Path("/tmp/candidates.json").read_text(encoding="utf-8"))
+          rows=data["rows"];index={(tuple(g),tuple(e)):n for g,e,n in data["line_for"]}
+          wanted=set(index.values());fwd={};rev={}
+          with open("/tmp/fwd") as f:
+              for n,line in enumerate(f):
+                  if n in wanted:fwd[n]={(int(a),int(b)) for a,b in (x.split("-") for x in line.split())}
+          with open("/tmp/rev") as f:
+              for n,line in enumerate(f):
+                  if n in wanted:rev[n]={(int(a),int(b)) for a,b in (x.split("-") for x in line.split())}
+          ready=[]
+          for r in rows:
+              k=(gnorm(r["greek"]),etoks(r["_eng"]));n=index.get(k)
+              if n is None:continue
+              ti=r["_tidx"];fa={b for a,b in fwd.get(n,set()) if a==ti};ra={b for a,b in rev.get(n,set()) if a==ti}
+              both=sorted(fa&ra)
+              if not both or both!=list(range(min(both),max(both)+1)):continue
+              if len(both)>3:continue
+              spans=list(re.finditer(r"[A-Za-z]+(?:['’][A-Za-z]+)?",r["_eng"]))
+              if max(both)>=len(spans):continue
+              a=spans[min(both)].start();b=spans[max(both)].end()
+              phrase=r["_eng"][a:b]
+              if not related(r["strong"],phrase):continue
+              eng=r["_eng"][:a]+"**"+phrase+"**"+r["_eng"][b:]
+              out={k:r[k] for k in ("strong","urn","title","ref","greek")}
+              out["english"]=eng;out["edition"]=r["_edition"];ready.append(out)
+              if len(ready)>=1000:break
+          if not ready:raise SystemExit("No mutually aligned candidates")
+          changed=collections.defaultdict(list)
+          for r in ready:changed[r["edition"]].append(r)
+          outdir=ROOT/"ready";outdir.mkdir(exist_ok=True)
+          for old in outdir.iterdir():old.unlink()
+          for ed,rs in changed.items():
+              p=PUB/(ed+".jsonl");text=p.read_text(encoding="utf-8")
+              if text and not text.endswith("\n"):text+="\n"
+              text+="".join(json.dumps(r,ensure_ascii=False,separators=(",",":"))+"\n" for r in rs)
+              p.write_text(text,encoding="utf-8");(outdir/p.name).write_text(text,encoding="utf-8")
+          subprocess.run(["python3","-m","unittest","discover","-s","tools","-p","test_usage_translations.py"],check=True)
+          sys.path.insert(0,"build");from usage_translations import attach_translations,CORPUS
+          with gzip.open(CORPUS,"rt",encoding="utf-8") as f:data=json.load(f)
+          n,total=attach_translations(data)
+          report={"added":len(ready),"files":len(changed),"translated":n,"total":total,"remaining":total-n}
+          (outdir/"report.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+          print(json.dumps(report))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-usage-batch
+          path: ready/
+          retention-days: 1
