@@ -1,0 +1,29 @@
+name: Export raw untranslated Greek usage
+on:
+  push:
+    branches:
+      - 'automation-corpus-export-20261209-2342'
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Export actual missing examples
+        run: |
+          mkdir -p ready
+          python3 build/usage_translations.py --limit 100 > ready/pending.jsonl
+          python3 - <<'PY'
+          import json, pathlib
+          rows=[json.loads(x) for x in pathlib.Path("ready/pending.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+          pathlib.Path("ready/report.json").write_text(json.dumps({"exported":len(rows)},indent=2),encoding="utf-8")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: raw-missing-batch
+          path: ready/
+          retention-days: 1
