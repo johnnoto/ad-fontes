@@ -49,6 +49,15 @@ class UsageTranslationsTest(unittest.TestCase):
         self.assertEqual(row[2], greek)
         self.assertIn("**alive**", row[3])
 
+    def test_critical_lacuna_stars_are_not_target_markers(self):
+        with tempfile.TemporaryDirectory() as directory:
+            row = {"title": "De Josepho", "ref": "67",
+                   "greek": "οὐκ *ἀγνοεῖ ... καὶ * * * τὴν ἀρέσκειαν .",
+                   "english": "He **is well aware** ... and … the satisfaction."}
+            (Path(directory) / "test.jsonl").write_text(
+                json.dumps(row, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(len(load_translations(directory)), 1)
+
     def test_invalid_emphasis(self):
         with tempfile.TemporaryDirectory() as directory:
             row = {"title": "Genesis", "ref": "1", "greek": "*σφόδρα",
