@@ -66,7 +66,7 @@ def load_translations(directory=TRANSLATIONS):
                 continue
             parts = r["english"].split("**")
             # Isolated runs such as "* * *" are genuine critical lacunae, not target markers.
-            marked_greek = re.sub(r"(?<!\\S)\\*(?:\\s+\\*)+(?!\\S)", "", r["greek"])
+            marked_greek = re.sub(r"(?<!\S)\*(?:\s+\*)+(?!\S)", "", r["greek"])
             if (len(parts) < 3 or len(parts) % 2 != 1
                     or not all(p.strip() for p in parts[1::2])
                     or marked_greek.count("*") != 1
